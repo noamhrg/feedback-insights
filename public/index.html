@@ -361,6 +361,8 @@
       const filterButtons = [...document.querySelectorAll('.filter')];
       let statusFilter = '';
       let lastSnapshot = '';
+      let pollTimer;
+      const PENDING_STATUSES = ['RECEIVED', 'ANALYZING'];
 
       const element = (tag, className, text) => {
         const node = document.createElement(tag);
@@ -461,6 +463,30 @@
         }
       };
 
+      // Analysis runs in the background, so the page polls to show status changes, but only while
+      // some feedback is still pending. Once everything is DONE or FAILED it stops; a submit or a
+      // retry starts it again. Pending items are counted across all statuses, not just the
+      // filtered view, so a filter never hides work that is still running.
+      const hasPendingFeedback = async () => {
+        const pages = await Promise.all(
+          PENDING_STATUSES.map((status) => request(`/feedback?status=${status}&limit=1`)),
+        );
+        return pages.some((page) => page.items.length > 0);
+      };
+
+      // The pending check runs before the refresh, never after: if an analysis finishes between
+      // the two requests, the refresh still shows it, so polling never stops on a stale list.
+      const poll = async () => {
+        clearTimeout(pollTimer);
+        try {
+          const stillPending = await hasPendingFeedback();
+          await refresh();
+          if (stillPending && !document.hidden) pollTimer = setTimeout(poll, POLL_INTERVAL_MS);
+        } catch (error) {
+          showNotice(`Stopped checking for updates: ${error.message}`, true);
+        }
+      };
+
       const retry = async (id, button) => {
         button.disabled = true;
         try {
@@ -469,7 +495,7 @@
         } catch (error) {
           showNotice(error.message, true);
         }
-        await refresh();
+        await poll();
       };
 
       form.addEventListener('submit', async (event) => {
@@ -493,7 +519,7 @@
         } finally {
           submitButton.disabled = false;
         }
-        await refresh();
+        await poll();
       });
 
       filterButtons.forEach((button) => {
@@ -506,8 +532,11 @@
         });
       });
 
-      refresh();
-      setInterval(refresh, POLL_INTERVAL_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) poll();
+      });
+
+      poll();
     </script>
   </body>
 </html>
