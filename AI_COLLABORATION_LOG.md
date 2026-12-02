@@ -22,3 +22,7 @@
   - planned to commit a plan file containing local-only process notes.
 
   All three were fixed in the plan before any code was written: snake_case throughout the wire format, a Submit task, and a cleaned-up plan.
+
+### Scaffold (Task 1)
+
+- **Steering:** after reviewing the scaffold I required `const` arrow functions everywhere. The AI had written `function` declarations. Rather than relying on the AI to remember, I had the rule enforced in ESLint (`func-style: expression`), so any later AI-generated code that breaks it fails lint.

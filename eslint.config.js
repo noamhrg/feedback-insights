@@ -6,5 +6,11 @@ export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'public'] },
   eslint.configs.recommended,
   ...tseslint.configs.strict,
+  {
+    rules: {
+      'func-style': ['error', 'expression'],
+      'prefer-arrow-callback': 'error',
+    },
+  },
   prettier,
 );

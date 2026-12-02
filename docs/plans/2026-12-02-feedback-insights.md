@@ -25,6 +25,7 @@ For each item, the analysis runner does the following:
 - The submit request must never wait for the analysis.
 - The one guardrail is **hash-based deduplication of identical feedback**.
 - Code follows Clean Code and SOLID: intention-revealing names, small functions, typed errors handled at one boundary, no `null` in domain code (use `undefined`).
+- Every function is a `const` arrow function (`const loadConfig = (...) => {...}`), never a `function` declaration. ESLint enforces this with `func-style: expression`.
 - Modules are plain functions and factory functions (`createX(deps)` returning an object or a function). No classes or DI containers, except error classes.
 - The HTTP wire format is snake_case throughout (`created_at`, `updated_at`, `last_error`, `feature_requests`, and so on), matching the spec.
 

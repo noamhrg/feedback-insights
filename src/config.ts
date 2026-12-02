@@ -18,7 +18,10 @@ export type Config = {
   maxContentLength: number;
 };
 
-export function loadConfig(environment: NodeJS.ProcessEnv = process.env): Config {
+const describeIssues = (error: z.ZodError): string =>
+  error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('; ');
+
+export const loadConfig = (environment: NodeJS.ProcessEnv = process.env): Config => {
   const parsed = environmentSchema.safeParse(environment);
   if (!parsed.success) {
     throw new Error(`Invalid environment: ${describeIssues(parsed.error)}`);
@@ -33,8 +36,4 @@ export function loadConfig(environment: NodeJS.ProcessEnv = process.env): Config
     analysisConcurrency: variables.ANALYSIS_CONCURRENCY,
     maxContentLength: variables.MAX_CONTENT_LENGTH,
   };
-}
-
-function describeIssues(error: z.ZodError): string {
-  return error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('; ');
-}
+};
