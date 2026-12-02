@@ -60,6 +60,15 @@
 - **Measured, not guessed.** When I asked whether the system would hold 500k items, the AI seeded a 500k-row database and timed the real store functions.
   - That revealed its own query `WHERE @status IS NULL OR status = @status`, which defeats the status index: 92 ms full scans, and the demo page ran it on every poll.
   - The fix was split queries plus a `(status, created_at)` index, bringing it to 0.01 ms. A query-plan test now guards against regressions.
+- **A more professional analysis prompt, checked against the old one.** I asked for a prompt that follows best practices. The new one has:
+  - a clear role and context, explained motivation, and XML sections;
+  - explicit rules for mixed sentiment and for bug report versus feature request;
+  - a calibrated confidence scale, and handling of feedback as untrusted data.
+
+  The AI then ran six tricky real inputs (mixed sentiment, a bug report, explicit asks, Hebrew, a prompt injection, "meh") through **both** prompts. The honest result: outputs were very similar, with the new prompt following the confidence scale more closely and writing more specific titles. Six samples can't show one prompt is better, so a labelled evaluation set stays on the "with more time" list. A side effect: the prompt grew from 236 to 750 tokens, which crosses the 512-token caching minimum, so prompt caching became worth considering.
+  - **Caching, placed deliberately.** The obvious one-line option, top-level automatic caching, would have put the breakpoint on the feedback, which differs on every request, so the cache would never be read. The breakpoint goes on the system prompt instead.
+  - A test pins the placement, and three real calls confirmed it: 1,200 tokens written on the first call, then 1,200 read and only about 40 uncached on each later one.
+
 - **A test that couldn't work.** To test "a failed save must still end in FAILED", the AI mocked an ES module export with `vi.spyOn`, which ES modules don't allow. It was replaced with a real SQLite trigger that aborts the update.
 - **Checked rather than trusted.** Structured output looked like enough validation on its own. Printing the JSON schema the SDK actually sends showed that it drops the 0–1 range on `confidence` and the non-blank checks. So local zod validation stays mandatory.
 
