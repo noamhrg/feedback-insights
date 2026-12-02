@@ -60,6 +60,9 @@
 - **Measured, not guessed.** When I asked whether the system would hold 500k items, the AI seeded a 500k-row database and timed the real store functions.
   - That revealed its own query `WHERE @status IS NULL OR status = @status`, which defeats the status index: 92 ms full scans, and the demo page ran it on every poll.
   - The fix was split queries plus a `(status, created_at)` index, bringing it to 0.01 ms. A query-plan test now guards against regressions.
+- **Redesign modelled on feedback platforms, checked in the browser.** I asked for a sleeker UI modelled on leading feedback tools. The AI took the patterns from Productboard, Canny, Chattermill and Thematic: an inbox with status tabs and counts, feature-request tags with confidence, and an insights panel showing sentiment split and top requests. Screenshots of the running page caught two flaws:
+  1. Every "Top requests" bar was full, because bars were scaled to the top request and every request had 1 mention. They now show the share of analyzed feedback asking for it.
+  2. The reveal animation replayed on _every_ analyzed item whenever the list re-rendered, so the whole inbox flashed. It now plays only for an item that finishes while you watch. Verified: 0 animate on reload, and exactly 1 animates after a new analysis.
 - **A more professional analysis prompt, checked against the old one.** I asked for a prompt that follows best practices. The new one has:
   - a clear role and context, explained motivation, and XML sections;
   - explicit rules for mixed sentiment and for bug report versus feature request;
