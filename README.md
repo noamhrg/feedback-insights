@@ -18,7 +18,7 @@ npm run dev               # http://localhost:3000 opens the feedback inbox
 
 | Command                              | What it does                                                        |
 | ------------------------------------ | ------------------------------------------------------------------- |
-| `npm test`                           | Runs the test suite (87 tests, no API key needed: the LLM is faked) |
+| `npm test`                           | Runs the test suite (89 tests, no API key needed: the LLM is faked) |
 | `npm run build && npm start`         | Compiles to `dist/` and runs the compiled server                    |
 | `npm run lint` / `npm run typecheck` | ESLint (strict) / `tsc --noEmit`                                    |
 
@@ -119,7 +119,8 @@ Code is organized by layer:
 **Failures and retries.**
 
 - Transient errors (429, 5xx, network, timeouts) are retried by the Anthropic SDK with backoff: 3 retries and a 30s timeout.
-- Permanent errors (bad API key, a refusal, invalid output) fail fast as `FAILED`, with a short message such as `Claude API request failed (401): invalid x-api-key`.
+- Permanent errors (bad API key, a refusal, invalid output) fail fast as `FAILED`.
+- **`last_error` is safe to show to clients.** Provider errors become a generic "The analysis service is unavailable right now. Try again later.", and unexpected internal errors become "Analysis failed unexpectedly." Neither reveals status codes, configuration such as an invalid API key, or internal details. The full error, including the provider's response and request id, is kept in the server log (the original error travels as `cause`).
 - `POST /feedback/:id/retry` re-queues a `FAILED` item, and `attempts` counts every try.
 
 **Prompt and SQL injection.**

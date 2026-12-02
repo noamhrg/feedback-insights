@@ -39,7 +39,8 @@
 - In the same browser session, the demo page rebuilt the whole list on every 2-second poll. That destroyed a Retry button the user had focused or was about to click.
 - **The unit tests passed in both cases.** I caught them by having the AI drive the real page in a browser.
 - **Fixes:**
-  - Claude API errors are now turned into a short message (`Claude API request failed (401): Invalid bearer token`), and there's a test for it.
+  - The first fix turned Claude API errors into a short message, `Claude API request failed (401): Invalid bearer token`. I pointed out that this still told any client our API key was wrong, which isn't safe. Clients now get a generic message, and unexpected internal errors such as database failures are hidden the same way.
+  - The full detail (status, provider message, request id) stays in the server log through the error's `cause`. A live check with an invalid key confirmed the split, and tests require it.
   - The page re-renders only when the data actually changes.
 
 **Constraining recurring mistakes:**
