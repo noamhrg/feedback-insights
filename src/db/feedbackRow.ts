@@ -1,18 +1,5 @@
-import type { AnalysisResult } from '../schemas/analysisResultSchema.js';
-import type { FeedbackStatus } from '../constants/feedbackStatuses.js';
-import type { Feedback } from '../types/feedback.js';
-
-export type FeedbackRow = {
-  id: string;
-  content: string;
-  status: FeedbackStatus;
-  attempts: number;
-  last_error: string | null;
-  raw_ai_response: string | null;
-  analysis_json: string | null;
-  created_at: string;
-  updated_at: string;
-};
+import type { AnalysisResult } from '../types/analysis.js';
+import type { Feedback, FeedbackRow } from '../types/feedback.js';
 
 export const toFeedback = (row: FeedbackRow): Feedback => ({
   id: row.id,

@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { prepare, sql, type TrustedSql } from '../../src/db/sql.js';
+import { prepare, sql } from '../../src/db/sql.js';
+import type { TrustedSql } from '../../src/types/database.js';
 
 describe('sql', () => {
   it('returns static SQL text unchanged', () => {

@@ -12,5 +12,18 @@ export default tseslint.config(
       'prefer-arrow-callback': 'error',
     },
   },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/types/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'TSTypeAliasDeclaration, TSInterfaceDeclaration',
+          message: 'Declare types in src/types/ and import them.',
+        },
+      ],
+    },
+  },
   prettier,
 );

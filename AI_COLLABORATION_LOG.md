@@ -37,3 +37,9 @@
   - two hand-written zod error formatters were replaced by `z.prettifyError`;
   - the `Config` type is inferred from its schema instead of being declared twice.
 - **Steering:** I found the folders the AI chose (`analysis/`, `feedback/`) unclear. They were named after business areas, but each held a mix of layers. I had it research common Node.js layouts. With a single business area here, folders by layer read better than folders by component (Node Best Practices 1.1 is aimed at multi-area apps). The code now lives in `constants/`, `types/`, `db/`, `guardrails/`, `ai/`, `jobs/`, `actions/`, `routes/` and `http/`, so each folder says what kind of code it holds.
+
+### Async analysis and Claude (Tasks 4–5)
+
+- **AI was wrong (caught by running the tests):** to test "saving the result throws, so the item must end FAILED, not stuck in ANALYZING", the AI first mocked the store with `vi.spyOn` on an ES module namespace. ESM exports can't be redefined, so that test could never work. It was replaced with a real SQLite trigger that aborts the `DONE` update, which simulates the failure without mocking.
+- **Checked rather than trusted:** structured output alone doesn't guarantee the full schema. Printing the JSON schema the SDK sends showed that it removes the `confidence` 0–1 range and the non-blank-text pattern, moving them into descriptions. Validating locally with zod is therefore required, not just a backup.
+- **Steering:** in review I asked for every type to live in a types folder. The AI had declared options types next to the code that used them (`ClaudeAnalyzerOptions` in the analyzer, queue options in the queue). All types now live in `src/types/` (`analysis`, `config`, `database`, `feedback`, `jobs`, `logger`). As with arrow functions, the rule is enforced with ESLint `no-restricted-syntax` rather than left to memory. We checked that it rejects a stray `type` under `src/`.

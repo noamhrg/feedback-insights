@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AnalysisResult } from '../../src/schemas/analysisResultSchema.js';
-import { openDatabase, type Database } from '../../src/db/openDatabase.js';
+import type { AnalysisResult } from '../../src/types/analysis.js';
+import { openDatabase } from '../../src/db/openDatabase.js';
+import type { Database } from '../../src/types/database.js';
 import * as feedbackStore from '../../src/db/feedbackStore.js';
-import type { FeedbackStatus } from '../../src/constants/feedbackStatuses.js';
+import type { FeedbackStatus } from '../../src/types/feedback.js';
 
 const analysisResult: AnalysisResult = {
   sentiment: 'positive',

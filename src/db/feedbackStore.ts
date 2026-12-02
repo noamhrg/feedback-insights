@@ -1,27 +1,25 @@
 import { randomUUID } from 'node:crypto';
-import type { AnalysisResult } from '../schemas/analysisResultSchema.js';
-import { feedbackQueries } from './feedbackQueries.js';
-import type { Database } from './openDatabase.js';
-import { prepare } from './sql.js';
 import { hashContent } from '../guardrails/contentHash.js';
-import { toFeedback, type FeedbackRow } from './feedbackRow.js';
-import type { FeedbackStatus } from '../constants/feedbackStatuses.js';
-import type { Feedback } from '../types/feedback.js';
-
-export type ListQuery = { status?: FeedbackStatus; limit: number; offset: number };
-
-export type SaveResult = { feedback: Feedback; isDuplicate: boolean };
-
-export type CompletedAnalysis = { id: string; rawResponse: string; result: AnalysisResult };
-
-export type FailedAnalysis = { id: string; error: string; rawResponse?: string };
+import type { Database, RunResult } from '../types/database.js';
+import type {
+  CompletedAnalysis,
+  FailedAnalysis,
+  Feedback,
+  FeedbackRow,
+  FeedbackStatus,
+  ListQuery,
+  SaveResult,
+} from '../types/feedback.js';
+import { feedbackQueries } from './feedbackQueries.js';
+import { toFeedback } from './feedbackRow.js';
+import { prepare } from './sql.js';
 
 const now = (): string => new Date().toISOString();
 
 const toOptionalFeedback = (row: FeedbackRow | undefined): Feedback | undefined =>
   row ? toFeedback(row) : undefined;
 
-const changedOneRow = ({ changes }: { changes: number }): boolean => changes === 1;
+const changedOneRow = ({ changes }: RunResult): boolean => changes === 1;
 
 const findByHash = (database: Database, contentHash: string): Feedback => {
   const row = prepare<FeedbackRow>(database, feedbackQueries.selectByHash).get({ contentHash });

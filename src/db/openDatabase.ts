@@ -1,7 +1,6 @@
 import BetterSqlite3 from 'better-sqlite3';
 import { FEEDBACK_STATUSES } from '../constants/feedbackStatuses.js';
-
-export type Database = BetterSqlite3.Database;
+import type { Database } from '../types/database.js';
 
 const BUSY_TIMEOUT_MS = 5000;
 

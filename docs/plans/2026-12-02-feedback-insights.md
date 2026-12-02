@@ -26,6 +26,7 @@ For each item, the analysis runner does the following:
 - The one guardrail is **hash-based deduplication of identical feedback**.
 - Code follows Clean Code and SOLID: intention-revealing names, small functions, typed errors handled at one boundary, no `null` in domain code (use `undefined`).
 - Every function is a `const` arrow function (`const loadConfig = (...) => {...}`), never a `function` declaration. ESLint enforces this with `func-style: expression`.
+- **All types live in `src/types/`.** No other file under `src/` declares a type or interface; ESLint enforces this with `no-restricted-syntax`.
 - Modules are plain functions and factory functions (`createX(deps)` returning an object or a function). No classes or DI containers, except error classes.
 - The HTTP wire format is snake_case throughout (`created_at`, `updated_at`, `last_error`, `feature_requests`, and so on), matching the spec.
 
@@ -62,9 +63,14 @@ src/
   server.ts                    entry point: wires everything, resumes pending work, starts the server, graceful shutdown
   config.ts                    environment config (zod)
   constants/
-    feedbackStatuses.ts        RECEIVED | ANALYZING | DONE | FAILED (+ FeedbackStatus type)
-  types/
-    feedback.ts                Feedback type
+    feedbackStatuses.ts        RECEIVED | ANALYZING | DONE | FAILED
+  types/                       every type in the app; nothing outside this folder declares one (ESLint-enforced)
+    analysis.ts                AnalysisResult, ParsedAnalysis, AnalyzeFeedback, ClaudeAnalyzerOptions
+    config.ts                  Config
+    database.ts                Database, Statement, TrustedSql
+    feedback.ts                FeedbackStatus, Feedback, FeedbackRow, ListQuery, SaveResult, …
+    jobs.ts                    AnalysisQueue, RunAnalysisJob, queue and runner options
+    logger.ts                  Logger
   db/
     openDatabase.ts            connection, pragmas (WAL), schema; exports the Database type
     sql.ts                     `sql` tag (static SQL only) + `prepare`, the single gate to the database
@@ -74,10 +80,9 @@ src/
   guardrails/
     contentHash.ts             normalizeContent, hashContent (the dedupe guardrail)
   schemas/
-    analysisResultSchema.ts    LLM output schema + parseAnalysisResult(raw) + AnalysisResult type
+    analysisResultSchema.ts    LLM output schema + parseAnalysisResult(raw)
     feedbackRequestSchemas.ts  HTTP request schemas: submit body, list query, id param
   ai/
-    feedbackAnalyzer.ts        FeedbackAnalyzer type: content in, raw model text out
     claudeFeedbackAnalyzer.ts  Claude implementation + prompt
   jobs/
     analysisQueue.ts           in-process queue with concurrency limit
@@ -173,11 +178,11 @@ tests/                         mirrors src/
 
 ### Task 4: Analysis queue, runner and resume
 
-**Files:** `src/ai/feedbackAnalyzer.ts`, `src/jobs/analysisQueue.ts`, `src/jobs/analysisRunner.ts`, `src/jobs/resumePendingAnalyses.ts`, `tests/jobs/analysisRunner.test.ts`, `tests/jobs/analysisQueue.test.ts`
+**Files:** `src/jobs/analysisQueue.ts`, `src/jobs/analysisRunner.ts`, `src/jobs/resumePendingAnalyses.ts`, `tests/jobs/analysisRunner.test.ts`, `tests/jobs/analysisQueue.test.ts`
 
 **Produces:**
 
-- `type FeedbackAnalyzer = { analyze(content: string): Promise<string> }` returns the raw model text.
+- `type AnalyzeFeedback = (content: string) => Promise<string>` (in `types/analysis.ts`) returns the raw model text.
 - `createAnalysisQueue(runAnalysis: (feedbackId: string) => Promise<void>, concurrency: number): AnalysisQueue`, where `AnalysisQueue = { enqueue(feedbackId: string): void; whenIdle(): Promise<void> }`. A rejected job is logged and never stops the queue.
 - `createAnalysisRunner({ database, analyzer, logger }): (feedbackId: string) => Promise<void>`. The runner calls `startAnalysis`, then `analyzer.analyze`, then `parseAnalysisResult`, and finally `completeAnalysis` or `failAnalysis`. **Any exception after `startAnalysis`** (from the analyzer, the parser or the save) becomes `failAnalysis(id, message)`, so an item never sits in ANALYZING.
 - `resumePendingAnalyses(database, queue): void` calls `resetInterrupted()` and then enqueues every RECEIVED id.

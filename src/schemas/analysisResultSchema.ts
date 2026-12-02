@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ParsedAnalysis, ParsedJson } from '../types/analysis.js';
 
 const nonBlankText = z.string().regex(/\S/, 'must not be blank');
 
@@ -13,13 +14,7 @@ export const analysisResultSchema = z.strictObject({
   actionable_insight: nonBlankText,
 });
 
-// The result keeps the spec's snake_case shape end to end: it is a contract shared by the
-// LLM, the database and the API, so one schema defines it and no layer re-maps it.
-export type AnalysisResult = z.infer<typeof analysisResultSchema>;
-
-export type ParsedAnalysis = { ok: true; result: AnalysisResult } | { ok: false; error: string };
-
-const parseJson = (text: string): { ok: true; value: unknown } | { ok: false } => {
+const parseJson = (text: string): ParsedJson => {
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {

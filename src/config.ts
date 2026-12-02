@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import type { Config } from './types/config.js';
 
-const configSchema = z
+export const configSchema = z
   .object({
     PORT: z.coerce.number().int().positive().default(3000),
     DATABASE_PATH: z.string().min(1).default('./feedback.db'),
@@ -17,8 +18,6 @@ const configSchema = z
     analysisConcurrency: environment.ANALYSIS_CONCURRENCY,
     maxContentLength: environment.MAX_CONTENT_LENGTH,
   }));
-
-export type Config = z.infer<typeof configSchema>;
 
 export const loadConfig = (environment: NodeJS.ProcessEnv = process.env): Config => {
   const parsed = configSchema.safeParse(environment);
