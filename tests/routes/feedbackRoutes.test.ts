@@ -206,6 +206,13 @@ describe('feedback routes', () => {
     });
   });
 
+  it('serves the demo page at /', async () => {
+    const response = await get('/');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-type']).toContain('text/html');
+  });
+
   it('answers unknown routes with 404 in the same error shape', async () => {
     const response = await get('/nope');
 

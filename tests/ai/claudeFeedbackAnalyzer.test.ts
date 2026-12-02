@@ -1,4 +1,4 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { createClaudeFeedbackAnalyzer } from '../../src/ai/claudeFeedbackAnalyzer.js';
 
@@ -59,6 +59,22 @@ describe('Claude feedback analyzer', () => {
     const sentContent = String(sentRequest(create).messages[0]?.content);
     expect(sentContent.match(/<\/feedback>/g)).toHaveLength(1);
     expect(sentContent.endsWith('</feedback>')).toBe(true);
+  });
+
+  it('turns API errors into a short message without the raw body or request id', async () => {
+    const authenticationError = new Anthropic.AuthenticationError(
+      401,
+      { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } },
+      '401 {"type":"error","request_id":"req_123"}',
+      new Headers(),
+    );
+    const client = {
+      messages: { create: vi.fn(async () => Promise.reject(authenticationError)) },
+    } as unknown as Anthropic;
+
+    await expect(
+      createClaudeFeedbackAnalyzer({ client, model: MODEL })('Great app'),
+    ).rejects.toThrow('Claude API request failed (401): invalid x-api-key');
   });
 
   it('fails when the model declines to answer', async () => {

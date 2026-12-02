@@ -1,7 +1,11 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { analysisResultSchema } from '../schemas/analysisResultSchema.js';
-import type { AnalyzeFeedback, ClaudeAnalyzerOptions } from '../types/analysis.js';
+import type {
+  AnalyzeFeedback,
+  ClaudeAnalyzerOptions,
+  ClaudeApiErrorBody,
+} from '../types/analysis.js';
 
 // Room for the model's thinking plus a small JSON reply.
 const MAX_OUTPUT_TOKENS = 4096;
@@ -37,18 +41,39 @@ const textOf = (message: Anthropic.Message): string =>
     .map((block) => block.text)
     .join('');
 
+// Stored as the feedback's last_error, so it is kept short and readable: the status and the
+// API's own message, without the raw JSON body or request ids.
+const describeApiError = (error: InstanceType<typeof Anthropic.APIError>): string => {
+  const apiMessage = (error.error as ClaudeApiErrorBody)?.error?.message ?? error.message;
+  const status = error.status ?? 'no response';
+  return `Claude API request failed (${status}): ${apiMessage}`;
+};
+
+const withReadableApiErrors = async <Result>(request: Promise<Result>): Promise<Result> => {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) {
+      throw new Error(describeApiError(error), { cause: error });
+    }
+    throw error;
+  }
+};
+
 export const createClaudeFeedbackAnalyzer =
   ({ client, model }: ClaudeAnalyzerOptions): AnalyzeFeedback =>
   async (content) => {
-    const message = await client.messages.create(
-      {
-        model,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: wrapAsData(content) }],
-        output_config: { effort: ANALYSIS_EFFORT, format: zodOutputFormat(analysisResultSchema) },
-      },
-      { timeout: REQUEST_TIMEOUT_MS, maxRetries: MAX_RETRIES },
+    const message = await withReadableApiErrors(
+      client.messages.create(
+        {
+          model,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          system: SYSTEM_PROMPT,
+          messages: [{ role: 'user', content: wrapAsData(content) }],
+          output_config: { effort: ANALYSIS_EFFORT, format: zodOutputFormat(analysisResultSchema) },
+        },
+        { timeout: REQUEST_TIMEOUT_MS, maxRetries: MAX_RETRIES },
+      ),
     );
 
     if (message.stop_reason === 'refusal') {

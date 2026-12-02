@@ -4,7 +4,7 @@
   "description": "Accepts user feedback and extracts structured insights with an LLM, asynchronously.",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts | pino-pretty",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "test": "vitest run",
@@ -19,6 +19,7 @@
     "@fastify/static": "^11.0.0",
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",
+    "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -27,6 +28,7 @@
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
+    "pino-pretty": "^13.2.0",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

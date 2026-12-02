@@ -65,6 +65,7 @@ src/
   constants/
     feedbackStatuses.ts        RECEIVED | ANALYZING | DONE | FAILED
     http.ts                    HTTP statuses, error codes, page size limits
+    config.ts                  defaults for every environment variable
   types/                       every type in the app; nothing outside this folder declares one (ESLint-enforced)
     analysis.ts                AnalysisResult, ParsedAnalysis, AnalyzeFeedback, ClaudeAnalyzerOptions
     config.ts                  Config

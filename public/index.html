@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feedback insights</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --background: #f4f6f9;
+        --surface: #ffffff;
+        --ink: #1d2633;
+        --muted: #5c6778;
+        --line: #d9dfe7;
+        --analyzing: #2e6bd9;
+        --done: #1e8657;
+        --failed: #c23a2e;
+        --radius: 6px;
+        font-family: 'IBM Plex Sans', system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        color: var(--ink);
+        background: var(--background);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+        gap: 48px;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 48px 32px;
+      }
+
+      .compose {
+        position: sticky;
+        top: 48px;
+        align-self: start;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.75rem;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+
+      .intro {
+        margin: 0 0 24px;
+        color: var(--muted);
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 500;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 140px;
+        padding: 12px;
+        font: inherit;
+        color: inherit;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        resize: vertical;
+      }
+
+      button {
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+        border-radius: var(--radius);
+      }
+
+      button:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid var(--analyzing);
+        outline-offset: 2px;
+      }
+
+      .primary {
+        margin-top: 12px;
+        width: 100%;
+        padding: 10px 16px;
+        color: #ffffff;
+        background: var(--ink);
+        border: none;
+      }
+
+      .primary:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+
+      .notice {
+        min-height: 1.5em;
+        margin: 12px 0 0;
+        color: var(--muted);
+      }
+
+      .notice.is-error {
+        color: var(--failed);
+      }
+
+      .feed-header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 1.125rem;
+        font-weight: 600;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+
+      .filter {
+        padding: 4px 12px;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid transparent;
+      }
+
+      .filter[aria-pressed='true'] {
+        color: var(--ink);
+        background: var(--surface);
+        border-color: var(--line);
+      }
+
+      .items {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .item {
+        padding: 24px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .content {
+        margin: 0 0 16px;
+        max-width: 68ch;
+        font-size: 1.0625rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .lifecycle {
+        display: flex;
+        gap: 4px;
+        margin: 0 0 16px;
+        padding: 0;
+        list-style: none;
+        font-size: 0.875rem;
+      }
+
+      .step {
+        padding: 2px 10px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+      }
+
+      .step.is-past {
+        color: var(--ink);
+      }
+
+      .step.is-current {
+        color: #ffffff;
+        border-color: transparent;
+        background: var(--muted);
+      }
+
+      .step.is-current.analyzing {
+        background: var(--analyzing);
+        animation: pulse 1.4s ease-in-out infinite;
+      }
+
+      .step.is-current.done {
+        background: var(--done);
+      }
+
+      .step.is-current.failed {
+        background: var(--failed);
+      }
+
+      @keyframes pulse {
+        50% {
+          opacity: 0.55;
+        }
+      }
+
+      .analysis {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 6px 16px;
+        margin: 0;
+        max-width: 68ch;
+      }
+
+      .analysis dt {
+        color: var(--muted);
+      }
+
+      .analysis dd {
+        margin: 0;
+      }
+
+      .sentiment-positive {
+        color: var(--done);
+      }
+
+      .sentiment-negative {
+        color: var(--failed);
+      }
+
+      .requests {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .confidence {
+        color: var(--muted);
+      }
+
+      .failure {
+        margin: 0 0 12px;
+        padding: 12px;
+        max-width: 68ch;
+        color: var(--failed);
+        background: #fbeeed;
+        border-radius: var(--radius);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .meta {
+        margin: 12px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      .secondary {
+        padding: 6px 14px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+
+      .empty {
+        padding: 48px 0;
+        color: var(--muted);
+      }
+
+      @media (max-width: 760px) {
+        .layout {
+          grid-template-columns: 1fr;
+          gap: 32px;
+          padding: 24px 16px;
+        }
+
+        .compose {
+          position: static;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .step.is-current.analyzing {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="compose" aria-labelledby="compose-title">
+        <h1 id="compose-title">Feedback insights</h1>
+        <p class="intro">
+          Send feedback and watch it get analyzed: sentiment, feature requests and one thing to act
+          on.
+        </p>
+        <form id="feedback-form">
+          <label for="feedback-content">Your feedback</label>
+          <textarea
+            id="feedback-content"
+            name="content"
+            maxlength="5000"
+            required
+            placeholder="The unified inbox is great, but I wish I could snooze emails until tomorrow."
+          ></textarea>
+          <button class="primary" type="submit">Send feedback</button>
+          <p class="notice" id="notice" role="status"></p>
+        </form>
+      </section>
+
+      <section aria-labelledby="feed-title">
+        <div class="feed-header">
+          <h2 id="feed-title">Submitted feedback</h2>
+          <div class="filters" role="group" aria-label="Filter by status">
+            <button class="filter" type="button" data-status="" aria-pressed="true">All</button>
+            <button class="filter" type="button" data-status="RECEIVED" aria-pressed="false">
+              Received
+            </button>
+            <button class="filter" type="button" data-status="ANALYZING" aria-pressed="false">
+              Analyzing
+            </button>
+            <button class="filter" type="button" data-status="DONE" aria-pressed="false">
+              Done
+            </button>
+            <button class="filter" type="button" data-status="FAILED" aria-pressed="false">
+              Failed
+            </button>
+          </div>
+        </div>
+        <ul class="items" id="items" aria-live="polite"></ul>
+      </section>
+    </main>
+
+    <script>
+      // All user and AI text is inserted with textContent, never innerHTML, so feedback containing
+      // markup is displayed as text and cannot run in the page.
+      const POLL_INTERVAL_MS = 2000;
+      const STEPS = [
+        { status: 'RECEIVED', label: 'Received' },
+        { status: 'ANALYZING', label: 'Analyzing' },
+        { status: 'DONE', label: 'Done' },
+      ];
+
+      const form = document.getElementById('feedback-form');
+      const contentInput = document.getElementById('feedback-content');
+      const notice = document.getElementById('notice');
+      const itemList = document.getElementById('items');
+      const filterButtons = [...document.querySelectorAll('.filter')];
+      let statusFilter = '';
+      let lastSnapshot = '';
+
+      const element = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+
+      const showNotice = (message, isError = false) => {
+        notice.textContent = message;
+        notice.classList.toggle('is-error', isError);
+      };
+
+      const request = async (url, options) => {
+        const response = await fetch(url, options);
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error?.message ?? 'Request failed');
+        return body;
+      };
+
+      const renderLifecycle = (status) => {
+        const steps = status === 'FAILED'
+          ? [...STEPS.slice(0, 2), { status: 'FAILED', label: 'Failed' }]
+          : STEPS;
+        const currentIndex = steps.findIndex((step) => step.status === status);
+        const track = element('ol', 'lifecycle');
+        track.setAttribute('aria-label', `Status: ${status.toLowerCase()}`);
+        steps.forEach((step, index) => {
+          const stateClass =
+            index < currentIndex ? 'is-past' : index === currentIndex ? 'is-current' : '';
+          track.append(element('li', `step ${stateClass} ${step.status.toLowerCase()}`, step.label));
+        });
+        return track;
+      };
+
+      const renderAnalysis = ({ sentiment, feature_requests, actionable_insight }) => {
+        const details = element('dl', 'analysis');
+        details.append(element('dt', '', 'Sentiment'));
+        details.append(element('dd', `sentiment-${sentiment}`, sentiment));
+
+        details.append(element('dt', '', 'Requests'));
+        const requests = element('dd');
+        if (feature_requests.length === 0) {
+          requests.textContent = 'None';
+        } else {
+          const list = element('ul', 'requests');
+          feature_requests.forEach(({ title, confidence }) => {
+            const entry = element('li', '', `${title} `);
+            entry.append(element('span', 'confidence', `${Math.round(confidence * 100)}%`));
+            list.append(entry);
+          });
+          requests.append(list);
+        }
+        details.append(requests);
+
+        details.append(element('dt', '', 'Insight'));
+        details.append(element('dd', '', actionable_insight));
+        return details;
+      };
+
+      const renderItem = (feedback) => {
+        const item = element('li', 'item');
+        item.append(element('p', 'content', feedback.content));
+        item.append(renderLifecycle(feedback.status));
+
+        if (feedback.analysis) item.append(renderAnalysis(feedback.analysis));
+        if (feedback.status === 'FAILED') {
+          item.append(element('p', 'failure', feedback.last_error ?? 'Analysis failed'));
+          const retryButton = element('button', 'secondary', 'Retry analysis');
+          retryButton.type = 'button';
+          retryButton.addEventListener('click', () => retry(feedback.id, retryButton));
+          item.append(retryButton);
+        }
+
+        const attempts = feedback.attempts === 1 ? '1 attempt' : `${feedback.attempts} attempts`;
+        const submitted = new Date(feedback.created_at).toLocaleString();
+        item.append(element('p', 'meta', `Submitted ${submitted}, ${attempts}`));
+        return item;
+      };
+
+      const refresh = async () => {
+        try {
+          const query = statusFilter ? `?status=${statusFilter}` : '';
+          const { items } = await request(`/feedback${query}`);
+          // Re-render only when something changed, so polling never steals focus or a click.
+          const snapshot = JSON.stringify({ statusFilter, items });
+          if (snapshot === lastSnapshot) return;
+          lastSnapshot = snapshot;
+          itemList.replaceChildren(...items.map(renderItem));
+          if (items.length === 0) {
+            const message = statusFilter
+              ? 'No feedback with this status yet.'
+              : 'No feedback yet. Send some to see it analyzed.';
+            itemList.append(element('li', 'empty', message));
+          }
+        } catch (error) {
+          showNotice(`Could not load feedback: ${error.message}`, true);
+        }
+      };
+
+      const retry = async (id, button) => {
+        button.disabled = true;
+        try {
+          await request(`/feedback/${id}/retry`, { method: 'POST' });
+          showNotice('Retrying the analysis.');
+        } catch (error) {
+          showNotice(error.message, true);
+        }
+        await refresh();
+      };
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submitButton = form.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        try {
+          const feedback = await request('/feedback', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ content: contentInput.value }),
+          });
+          showNotice(
+            feedback.duplicate
+              ? 'This feedback was already sent, so the existing entry is shown.'
+              : 'Feedback sent. Analysis has started.',
+          );
+          form.reset();
+        } catch (error) {
+          showNotice(error.message, true);
+        } finally {
+          submitButton.disabled = false;
+        }
+        await refresh();
+      });
+
+      filterButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          statusFilter = button.dataset.status;
+          filterButtons.forEach((other) =>
+            other.setAttribute('aria-pressed', String(other === button)),
+          );
+          refresh();
+        });
+      });
+
+      refresh();
+      setInterval(refresh, POLL_INTERVAL_MS);
+    </script>
+  </body>
+</html>
