@@ -19,7 +19,7 @@ const SCHEMA = `
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS feedback_status_index ON feedback (status);
+  CREATE INDEX IF NOT EXISTS feedback_status_created_at_index ON feedback (status, created_at);
   CREATE INDEX IF NOT EXISTS feedback_created_at_index ON feedback (created_at);
 `;
 

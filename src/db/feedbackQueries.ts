@@ -14,9 +14,16 @@ export const feedbackQueries = {
 
   selectById: sql`SELECT * FROM feedback WHERE id = @id`,
 
+  // Filtered and unfiltered pages are separate queries on purpose: a combined
+  // `WHERE @status IS NULL OR status = @status` stops SQLite from using the status index.
   selectPage: sql`
     SELECT * FROM feedback
-    WHERE @status IS NULL OR status = @status
+    ORDER BY created_at DESC, rowid DESC
+    LIMIT @limit OFFSET @offset`,
+
+  selectPageByStatus: sql`
+    SELECT * FROM feedback
+    WHERE status = @status
     ORDER BY created_at DESC, rowid DESC
     LIMIT @limit OFFSET @offset`,
 
