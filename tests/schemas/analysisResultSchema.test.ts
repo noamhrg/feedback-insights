@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAnalysisResult } from '../../src/ai/analysisResultSchema.js';
+import { parseAnalysisResult } from '../../src/schemas/analysisResultSchema.js';
 
 const validResult = {
   sentiment: 'negative',

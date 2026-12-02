@@ -73,8 +73,10 @@ src/
     feedbackStore.ts           data access: one function per operation, each `(database, …)`; imported as `* as feedbackStore`
   guardrails/
     contentHash.ts             normalizeContent, hashContent (the dedupe guardrail)
+  schemas/
+    analysisResultSchema.ts    LLM output schema + parseAnalysisResult(raw) + AnalysisResult type
+    feedbackRequestSchemas.ts  HTTP request schemas: submit body, list query, id param
   ai/
-    analysisResultSchema.ts    LLM output schema + parseAnalysisResult(raw)
     feedbackAnalyzer.ts        FeedbackAnalyzer type: content in, raw model text out
     claudeFeedbackAnalyzer.ts  Claude implementation + prompt
   jobs/
@@ -84,7 +86,7 @@ src/
   actions/
     feedbackActions.ts         submitFeedback / listFeedback / getFeedback / retryAnalysis
   routes/
-    feedbackRoutes.ts          HTTP routes, request validation, response mapping (snake_case)
+    feedbackRoutes.ts          HTTP routes: validate with schemas/, call actions/, map responses (snake_case)
   http/
     createHttpServer.ts        Fastify instance: routes, error handler, static demo page
     httpErrors.ts              NotFoundError, ConflictError, InvalidRequestError + handleHttpError
@@ -110,7 +112,7 @@ tests/                         mirrors src/
 
 ### Task 2: Analysis result schema and parser
 
-**Files:** `src/ai/analysisResultSchema.ts`, `src/constants/feedbackStatuses.ts`, `src/types/feedback.ts`, `tests/ai/analysisResultSchema.test.ts`
+**Files:** `src/schemas/analysisResultSchema.ts`, `src/constants/feedbackStatuses.ts`, `src/types/feedback.ts`, `tests/schemas/analysisResultSchema.test.ts`
 
 **Produces:**
 
@@ -126,7 +128,7 @@ tests/                         mirrors src/
   - A missing `actionable_insight` gives `ok: false`.
   - An extra top-level key gives `ok: false`. The schema is `.strict()`.
   - An empty `feature_requests: []` gives `ok: true`.
-- [ ] Run `npx vitest run tests/ai`. It should FAIL.
+- [ ] Run `npx vitest run tests/schemas`. It should FAIL.
 - [ ] Implement with a zod `.strict()` schema: `title` is a string of at least one character after trimming, `confidence` is a number from 0 to 1, and `actionable_insight` is a non-empty string. `error` holds a short summary of the zod issues.
 - [ ] Run the tests. They should PASS. Commit `feat: validate AI analysis output`.
 
@@ -207,7 +209,7 @@ tests/                         mirrors src/
 
 ### Task 6: Feedback actions, routes and error handling
 
-**Files:** `src/actions/feedbackActions.ts`, `src/routes/feedbackRoutes.ts`, `src/http/httpErrors.ts`, `src/http/createHttpServer.ts`, `tests/routes/feedbackRoutes.test.ts`
+**Files:** `src/actions/feedbackActions.ts`, `src/schemas/feedbackRequestSchemas.ts`, `src/routes/feedbackRoutes.ts`, `src/http/httpErrors.ts`, `src/http/createHttpServer.ts`, `tests/routes/feedbackRoutes.test.ts`
 
 **Produces:**
 

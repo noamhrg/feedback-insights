@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { AnalysisResult } from '../../src/ai/analysisResultSchema.js';
+import type { AnalysisResult } from '../../src/schemas/analysisResultSchema.js';
 import { openDatabase, type Database } from '../../src/db/openDatabase.js';
 import * as feedbackStore from '../../src/db/feedbackStore.js';
 import type { FeedbackStatus } from '../../src/constants/feedbackStatuses.js';

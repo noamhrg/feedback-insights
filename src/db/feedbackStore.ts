@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AnalysisResult } from '../ai/analysisResultSchema.js';
+import type { AnalysisResult } from '../schemas/analysisResultSchema.js';
 import { feedbackQueries } from './feedbackQueries.js';
 import type { Database } from './openDatabase.js';
 import { prepare } from './sql.js';

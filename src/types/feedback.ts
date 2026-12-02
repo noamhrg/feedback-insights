@@ -1,4 +1,4 @@
-import type { AnalysisResult } from '../ai/analysisResultSchema.js';
+import type { AnalysisResult } from '../schemas/analysisResultSchema.js';
 import type { FeedbackStatus } from '../constants/feedbackStatuses.js';
 
 export type Feedback = {
