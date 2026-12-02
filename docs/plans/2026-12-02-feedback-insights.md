@@ -59,28 +59,37 @@ Each checkpoint summary is a few lines: what was built, the test results, and an
 
 ```
 src/
-  server.ts                          entry point: loads config, wires modules, resumes pending work, listens, shuts down gracefully
-  config.ts                          loadConfig(): typed env vars (zod)
-  database/
-    openDatabase.ts                  opens SQLite, sets pragmas (WAL), creates the schema
+  server.ts                    entry point: wires everything, resumes pending work, starts the server, graceful shutdown
+  config.ts                    environment config (zod)
+  constants/
+    feedbackStatuses.ts        RECEIVED | ANALYZING | DONE | FAILED (+ FeedbackStatus type)
+  types/
+    feedback.ts                Feedback type
+  db/
+    openDatabase.ts            connection, pragmas (WAL), schema; exports the Database type
+    sql.ts                     `sql` tag (static SQL only) + `prepare`, the single gate to the database
+    feedbackQueries.ts         every feedback SQL statement, as named constants
+    feedbackRow.ts             database row type + toFeedback mapper
+    feedbackStore.ts           data access: one function per operation, each `(database, …)`; imported as `* as feedbackStore`
+  guardrails/
+    contentHash.ts             normalizeContent, hashContent (the dedupe guardrail)
+  ai/
+    analysisResultSchema.ts    LLM output schema + parseAnalysisResult(raw)
+    feedbackAnalyzer.ts        FeedbackAnalyzer type: content in, raw model text out
+    claudeFeedbackAnalyzer.ts  Claude implementation + prompt
+  jobs/
+    analysisQueue.ts           in-process queue with concurrency limit
+    analysisRunner.ts          runs one analysis: claim → analyze → validate → save
+    resumePendingAnalyses.ts   on startup, requeues items that never finished
+  actions/
+    feedbackActions.ts         submitFeedback / listFeedback / getFeedback / retryAnalysis
+  routes/
+    feedbackRoutes.ts          HTTP routes, request validation, response mapping (snake_case)
   http/
-    createHttpServer.ts              Fastify instance: routes, error handler, static demo page
-    httpErrors.ts                    NotFoundError, ConflictError, InvalidRequestError + handleHttpError
-  feedback/
-    feedbackTypes.ts                 FeedbackStatus, Feedback, AnalysisResult
-    contentHash.ts                   normalizeContent, hashContent (dedupe guardrail)
-    feedbackStore.ts                 FeedbackStore type + createSqliteFeedbackStore(db): all reads and writes, all status transitions
-    feedbackActions.ts               submitFeedback / listFeedback / getFeedback / retryAnalysis
-    feedbackRoutes.ts                HTTP routes, request validation, response mapping (snake_case)
-  analysis/
-    analysisResultSchema.ts          zod schema + parseAnalysisResult(raw)
-    feedbackAnalyzer.ts              FeedbackAnalyzer type: content in, raw model text out
-    claudeFeedbackAnalyzer.ts        Claude implementation + prompt
-    analysisQueue.ts                 in-process queue with concurrency limit
-    analysisRunner.ts                runs one analysis: claim → analyze → validate → save
-    resumePendingAnalyses.ts         on startup, requeues items that never finished
-public/index.html                    minimal demo page
-tests/                               mirrors src/
+    createHttpServer.ts        Fastify instance: routes, error handler, static demo page
+    httpErrors.ts              NotFoundError, ConflictError, InvalidRequestError + handleHttpError
+public/index.html              minimal demo page
+tests/                         mirrors src/
 ```
 
 ---
@@ -90,7 +99,7 @@ tests/                               mirrors src/
 **Files:** `package.json`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`, `vitest.config.ts`, `.gitignore` (node_modules, dist, *.db, .env), `.env.example`, `src/config.ts`
 
 - [ ] `git init`.
-- [ ] **Check the external risks first.** `npm i better-sqlite3` must install and open `:memory:` on Node 24; if it fails, swap the driver behind `FeedbackStore`.
+- [ ] **Check the external risks first.** `npm i better-sqlite3` must install and open `:memory:` on Node 24; if it fails, swap the driver behind the store functions.
 - [ ] Read the `claude-api` skill, then make one real Claude call with the key from `.env`. Load `.env` with Node's native `--env-file` (in `tsx` and `node` scripts), which needs no dotenv.
 - [ ] Add the npm scripts `dev` (tsx watch src/server.ts), `build` (tsc), `start` (node dist/server.js), `test` (vitest run), `lint`, `typecheck` (tsc --noEmit).
 - [ ] Implement `loadConfig(env = process.env): Config`. The fields are `port` (default 3000), `databasePath` (default `./feedback.db`), `anthropicApiKey` (required), `anthropicModel` (default `claude-haiku-5-5`), `analysisConcurrency` (default 2) and `maxContentLength` (default 5000). Parse with zod, and throw a clear error on bad environment values.
@@ -101,11 +110,11 @@ tests/                               mirrors src/
 
 ### Task 2: Analysis result schema and parser
 
-**Files:** `src/analysis/analysisResultSchema.ts`, `src/feedback/feedbackTypes.ts`, `tests/analysis/analysisResultSchema.test.ts`
+**Files:** `src/ai/analysisResultSchema.ts`, `src/constants/feedbackStatuses.ts`, `src/types/feedback.ts`, `tests/ai/analysisResultSchema.test.ts`
 
 **Produces:**
 
-- `type AnalysisResult = { sentiment: 'positive'|'neutral'|'negative'; featureRequests: { title: string; confidence: number }[]; actionableInsight: string }`. The type uses camelCase internally; the snake_case wire shape is converted inside the parser and in the route mapping.
+- `type AnalysisResult = z.infer<typeof analysisResultSchema>`. It keeps the spec's snake_case shape end to end, so one schema defines the contract for the LLM, the database and the API.
 - `parseAnalysisResult(raw: string): ParsedAnalysis`, where `ParsedAnalysis = { ok: true; result: AnalysisResult } | { ok: false; error: string }`.
 
 - [ ] Write the failing tests:
@@ -117,13 +126,13 @@ tests/                               mirrors src/
   - A missing `actionable_insight` gives `ok: false`.
   - An extra top-level key gives `ok: false`. The schema is `.strict()`.
   - An empty `feature_requests: []` gives `ok: true`.
-- [ ] Run `npx vitest run tests/analysis`. It should FAIL.
+- [ ] Run `npx vitest run tests/ai`. It should FAIL.
 - [ ] Implement with a zod `.strict()` schema: `title` is a string of at least one character after trimming, `confidence` is a number from 0 to 1, and `actionable_insight` is a non-empty string. `error` holds a short summary of the zod issues.
 - [ ] Run the tests. They should PASS. Commit `feat: validate AI analysis output`.
 
 ### Task 3: Database, content hash and feedback store
 
-**Files:** `src/database/openDatabase.ts`, `src/feedback/contentHash.ts`, `src/feedback/feedbackStore.ts`, `tests/feedback/contentHash.test.ts`, `tests/feedback/feedbackStore.test.ts`
+**Files:** `src/db/openDatabase.ts`, `src/guardrails/contentHash.ts`, `src/db/feedbackStore.ts`, `tests/guardrails/contentHash.test.ts`, `tests/db/feedbackStore.test.ts`
 
 **Schema** (one table, `CREATE TABLE IF NOT EXISTS`):
 `feedback(id TEXT PK, content TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE, status TEXT NOT NULL CHECK(status IN (...)), attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT, raw_ai_response TEXT, analysis_json TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)` with an index on `(status)` and one on `(created_at)`.
@@ -132,16 +141,17 @@ tests/                               mirrors src/
 
 - `openDatabase(path: string): Database`
 - `normalizeContent(content: string): string` trims, collapses runs of whitespace and lowercases. `hashContent(content: string): string` returns the hex SHA-256 of the normalised text.
-- `createSqliteFeedbackStore(db: Database): FeedbackStore`, where `FeedbackStore` has:
-  - `saveIfNew(content: string): { feedback: Feedback; isDuplicate: boolean }` runs `INSERT … ON CONFLICT(content_hash) DO NOTHING` and then selects by hash.
-  - `findById(id: string): Feedback | undefined`
-  - `list(query: { status?: FeedbackStatus; limit: number; offset: number }): Feedback[]`, newest first.
-  - `startAnalysis(id: string): Feedback | undefined` changes RECEIVED to ANALYZING and increments `attempts`. It returns undefined if the item wasn't RECEIVED.
-  - `completeAnalysis(id: string, rawResponse: string, result: AnalysisResult): void`, valid only from ANALYZING.
-  - `failAnalysis(id: string, error: string, rawResponse?: string): void`, valid only from ANALYZING.
-  - `resetForRetry(id: string): boolean` changes FAILED to RECEIVED and clears `last_error`.
-  - `resetInterrupted(): void` changes ANALYZING to RECEIVED.
-  - `findIdsByStatus(status: FeedbackStatus): string[]`
+- `feedbackStore.ts` exports one function per operation, each taking `database` first:
+  - `saveIfNew(database, content): { feedback: Feedback; isDuplicate: boolean }` runs `INSERT … ON CONFLICT(content_hash) DO NOTHING` and then selects by hash.
+  - `findById(database, id): Feedback | undefined`
+  - `list(database, { status?, limit, offset }): Feedback[]`, newest first.
+  - `startAnalysis(database, id): Feedback | undefined` changes RECEIVED to ANALYZING and increments `attempts`. It returns undefined if the item wasn't RECEIVED.
+  - `completeAnalysis(database, { id, rawResponse, result }): boolean`, valid only from ANALYZING.
+  - `failAnalysis(database, { id, error, rawResponse? }): boolean`, valid only from ANALYZING.
+  - `resetForRetry(database, id): boolean` changes FAILED to RECEIVED and clears `last_error`.
+  - `resetInterrupted(database): number` changes ANALYZING to RECEIVED and returns how many it reset.
+  - `findIdsByStatus(database, status): string[]`
+- The SQL lives in `database/feedbackQueries.ts`, and every query goes through `prepare`, which accepts only static `sql` text.
 - `Feedback = { id; content; status; attempts; lastError?; rawAiResponse?; analysis?: AnalysisResult; createdAt; updatedAt }`
 - Every status change is a single `UPDATE … WHERE id = ? AND status = ?` that also sets `updated_at`. That is the whole state machine.
 
@@ -161,16 +171,16 @@ tests/                               mirrors src/
 
 ### Task 4: Analysis queue, runner and resume
 
-**Files:** `src/analysis/feedbackAnalyzer.ts`, `src/analysis/analysisQueue.ts`, `src/analysis/analysisRunner.ts`, `src/analysis/resumePendingAnalyses.ts`, `tests/analysis/analysisRunner.test.ts`, `tests/analysis/analysisQueue.test.ts`
+**Files:** `src/ai/feedbackAnalyzer.ts`, `src/jobs/analysisQueue.ts`, `src/jobs/analysisRunner.ts`, `src/jobs/resumePendingAnalyses.ts`, `tests/jobs/analysisRunner.test.ts`, `tests/jobs/analysisQueue.test.ts`
 
 **Produces:**
 
 - `type FeedbackAnalyzer = { analyze(content: string): Promise<string> }` returns the raw model text.
 - `createAnalysisQueue(runAnalysis: (feedbackId: string) => Promise<void>, concurrency: number): AnalysisQueue`, where `AnalysisQueue = { enqueue(feedbackId: string): void; whenIdle(): Promise<void> }`. A rejected job is logged and never stops the queue.
-- `createAnalysisRunner({ store, analyzer, logger }): (feedbackId: string) => Promise<void>`. The runner calls `startAnalysis`, then `analyzer.analyze`, then `parseAnalysisResult`, and finally `completeAnalysis` or `failAnalysis`. **Any exception after `startAnalysis`** (from the analyzer, the parser or the save) becomes `failAnalysis(id, message)`, so an item never sits in ANALYZING.
-- `resumePendingAnalyses(store, queue): void` calls `resetInterrupted()` and then enqueues every RECEIVED id.
+- `createAnalysisRunner({ database, analyzer, logger }): (feedbackId: string) => Promise<void>`. The runner calls `startAnalysis`, then `analyzer.analyze`, then `parseAnalysisResult`, and finally `completeAnalysis` or `failAnalysis`. **Any exception after `startAnalysis`** (from the analyzer, the parser or the save) becomes `failAnalysis(id, message)`, so an item never sits in ANALYZING.
+- `resumePendingAnalyses(database, queue): void` calls `resetInterrupted()` and then enqueues every RECEIVED id.
 
-- [ ] Write the failing tests, using fake analyzers and a `:memory:` store:
+- [ ] Write the failing tests, using fake analyzers and a `:memory:` database:
   - Valid output leads to DONE with the result saved.
   - Invalid output leads to FAILED with `rawAiResponse` saved and an error saying why.
   - An analyzer that throws leads to FAILED with the error message.
@@ -182,7 +192,7 @@ tests/                               mirrors src/
 
 ### Task 5: Claude analyzer
 
-**Files:** `src/analysis/claudeFeedbackAnalyzer.ts`
+**Files:** `src/ai/claudeFeedbackAnalyzer.ts`
 
 - [ ] Implement `createClaudeFeedbackAnalyzer(client: Anthropic, model: string): FeedbackAnalyzer`. `analyze(content)` returns the text of the first text block.
   - The system prompt describes the task and the exact schema, and says to return only JSON.
@@ -197,11 +207,11 @@ tests/                               mirrors src/
 
 ### Task 6: Feedback actions, routes and error handling
 
-**Files:** `src/feedback/feedbackActions.ts`, `src/feedback/feedbackRoutes.ts`, `src/http/httpErrors.ts`, `src/http/createHttpServer.ts`, `tests/feedback/feedbackRoutes.test.ts`
+**Files:** `src/actions/feedbackActions.ts`, `src/routes/feedbackRoutes.ts`, `src/http/httpErrors.ts`, `src/http/createHttpServer.ts`, `tests/routes/feedbackRoutes.test.ts`
 
 **Produces:**
 
-- `createFeedbackActions({ store, queue }): FeedbackActions` with:
+- `createFeedbackActions({ database, queue }): FeedbackActions` with:
   - `submitFeedback(content): { feedback; isDuplicate }`, which enqueues only when the item is new.
   - `listFeedback(query)`
   - `getFeedback(id)`, which throws `NotFoundError`.
@@ -215,7 +225,7 @@ tests/                               mirrors src/
 - Response shape: `{ id, content, status, attempts, last_error, analysis, created_at, updated_at }`, with snake_case analysis keys as in the spec. `raw_ai_response` appears only on `GET /feedback/:id`.
 - Errors have one shape everywhere: `{ error: { code, message } }`.
 
-- [ ] Write the failing tests, using `server.inject`, a `:memory:` store and a fake analyzer:
+- [ ] Write the failing tests, using `server.inject`, a `:memory:` database and a fake analyzer:
   - POST returns 202 with status RECEIVED, and after `whenIdle()` a GET shows DONE with the analysis.
   - Two POSTs with the same text sent in parallel produce one id, and one response has `duplicate: true`.
   - An empty string, whitespace only, 5001 characters, a number, or a missing body each return 400.
@@ -228,7 +238,7 @@ tests/                               mirrors src/
 
 **Files:** `src/server.ts`, `public/index.html`
 
-- [ ] `server.ts` loads the config, opens the database, creates the store, analyzer, runner, queue and actions, calls `resumePendingAnalyses`, then `listen`. On SIGINT and SIGTERM it closes the HTTP server, waits for `queue.whenIdle()` with a timeout, and closes the database.
+- [ ] `server.ts` loads the config, opens the database, creates the analyzer, runner, queue and actions, calls `resumePendingAnalyses`, then `listen`. On SIGINT and SIGTERM it closes the HTTP server, waits for `queue.whenIdle()` with a timeout, and closes the database.
 - [ ] `public/index.html` is served at `/`. It has a textarea and a submit button, a table showing status, sentiment, feature requests and insight, and a Retry button on FAILED rows. It polls `GET /feedback` every 2 seconds. Plain HTML and JS, no build step.
 - [ ] Verify: run `npm run dev`, submit feedback in the page, and watch it go RECEIVED → ANALYZING → DONE. Submitting the same text returns the existing item. `npm test` passes.
 - [ ] Commit `feat: wire server and add demo page`.

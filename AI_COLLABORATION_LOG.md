@@ -26,3 +26,14 @@
 ### Scaffold (Task 1)
 
 - **Steering:** after reviewing the scaffold I required `const` arrow functions everywhere. The AI had written `function` declarations. Rather than relying on the AI to remember, I had the rule enforced in ESLint (`func-style: expression`), so any later AI-generated code that breaks it fails lint.
+
+### Domain and persistence (Tasks 2–3)
+
+- **Steering:** the AI first wrote the store as one large factory (`createSqliteFeedbackStore`) whose closure held all the SQL, the row mapping and every operation. In review I asked for separation of concerns. It's now split into SQL constants (`database/feedbackQueries.ts`), row ↔ domain mapping (`feedback/feedbackRow.ts`) and one small exported function per operation (`feedback/feedbackStore.ts`). The AI pointed out that standalone functions would recompile SQL on every call, so a small per-database statement cache (`prepareStatement`) keeps the original efficiency.
+- **Steering:** I asked the AI to audit the queries for SQL injection. They were already fully parameterised, but only by convention. We made it a guarantee: SQL is written with an `sql` tagged template that rejects `${…}` interpolation at compile time, and `prepareStatement` accepts only that branded `TrustedSql` type, so building SQL from a string doesn't type-check. Tests store real injection payloads (`'); DROP TABLE …`, `' OR '1'='1`) and assert they're kept literally, with the table intact.
+- **Steering:** I asked for a simplification pass, especially on `feedbackStore`. The AI measured its own statement cache, which saves about 3µs per query against a Claude call of about 1s, admitted it was premature optimisation and removed it. Other changes in the pass:
+  - all queries use named parameters, so `prepare` takes only a row type;
+  - two-string-argument calls became named objects (`failAnalysis(database, { id, error, rawResponse })`), so the error and the raw response can't be swapped by mistake;
+  - two hand-written zod error formatters were replaced by `z.prettifyError`;
+  - the `Config` type is inferred from its schema instead of being declared twice.
+- **Steering:** I found the folders the AI chose (`analysis/`, `feedback/`) unclear. They were named after business areas, but each held a mix of layers. I had it research common Node.js layouts. With a single business area here, folders by layer read better than folders by component (Node Best Practices 1.1 is aimed at multi-area apps). The code now lives in `constants/`, `types/`, `db/`, `guardrails/`, `ai/`, `jobs/`, `actions/`, `routes/` and `http/`, so each folder says what kind of code it holds.
