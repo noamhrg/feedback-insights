@@ -9,6 +9,8 @@ const REQUEST_TIMEOUT_MS = 30_000;
 // The SDK retries 408/409/429/5xx and network errors with backoff; 4xx errors such as a bad
 // API key are not retried, so they fail fast.
 const MAX_RETRIES = 3;
+// Classification needs little reasoning; low effort keeps it fast and cheap.
+const ANALYSIS_EFFORT = 'low';
 
 const SYSTEM_PROMPT = `You analyze user feedback about a software product.
 
@@ -44,7 +46,7 @@ export const createClaudeFeedbackAnalyzer =
         max_tokens: MAX_OUTPUT_TOKENS,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: wrapAsData(content) }],
-        output_config: { effort: 'low', format: zodOutputFormat(analysisResultSchema) },
+        output_config: { effort: ANALYSIS_EFFORT, format: zodOutputFormat(analysisResultSchema) },
       },
       { timeout: REQUEST_TIMEOUT_MS, maxRetries: MAX_RETRIES },
     );

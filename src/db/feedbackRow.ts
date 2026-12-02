@@ -1,6 +1,7 @@
 import type { AnalysisResult } from '../types/analysis.js';
 import type { Feedback, FeedbackRow } from '../types/feedback.js';
 
+// analysis_json is written only after the result passed schema validation, so it is trusted here.
 export const toFeedback = (row: FeedbackRow): Feedback => ({
   id: row.id,
   content: row.content,

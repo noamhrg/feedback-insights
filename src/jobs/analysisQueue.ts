@@ -9,14 +9,13 @@ export const createAnalysisQueue = ({
 }: AnalysisQueueOptions): AnalysisQueue => {
   const waiting: string[] = [];
   let runningCount = 0;
-  let idleListeners: (() => void)[] = [];
+  const idleListeners: (() => void)[] = [];
 
   const isIdle = (): boolean => runningCount === 0 && waiting.length === 0;
 
   const notifyIfIdle = (): void => {
     if (isIdle()) {
-      idleListeners.forEach((notify) => notify());
-      idleListeners = [];
+      idleListeners.splice(0).forEach((notify) => notify());
     }
   };
 

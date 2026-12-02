@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hashContent } from '../guardrails/contentHash.js';
-import type { Database, RunResult } from '../types/database.js';
+import type { Database, IdRow, RunResult } from '../types/database.js';
 import type {
   CompletedAnalysis,
   FailedAnalysis,
@@ -51,7 +51,7 @@ export const list = (database: Database, { status, limit, offset }: ListQuery): 
     .map(toFeedback);
 
 export const findIdsByStatus = (database: Database, status: FeedbackStatus): string[] =>
-  prepare<{ id: string }>(database, feedbackQueries.selectIdsByStatus)
+  prepare<IdRow>(database, feedbackQueries.selectIdsByStatus)
     .all({ status })
     .map(({ id }) => id);
 

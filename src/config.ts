@@ -1,14 +1,23 @@
 import { z } from 'zod';
+import { CONFIG_DEFAULTS } from './constants/config.js';
 import type { Config } from './types/config.js';
 
 export const configSchema = z
   .object({
-    PORT: z.coerce.number().int().positive().default(3000),
-    DATABASE_PATH: z.string().min(1).default('./feedback.db'),
+    PORT: z.coerce.number().int().positive().default(CONFIG_DEFAULTS.port),
+    DATABASE_PATH: z.string().min(1).default(CONFIG_DEFAULTS.databasePath),
     ANTHROPIC_API_KEY: z.string().min(1, 'ANTHROPIC_API_KEY is required'),
-    ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
-    ANALYSIS_CONCURRENCY: z.coerce.number().int().positive().default(2),
-    MAX_CONTENT_LENGTH: z.coerce.number().int().positive().default(5000),
+    ANTHROPIC_MODEL: z.string().min(1).default(CONFIG_DEFAULTS.anthropicModel),
+    ANALYSIS_CONCURRENCY: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(CONFIG_DEFAULTS.analysisConcurrency),
+    MAX_CONTENT_LENGTH: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(CONFIG_DEFAULTS.maxContentLength),
   })
   .transform((environment) => ({
     port: environment.PORT,

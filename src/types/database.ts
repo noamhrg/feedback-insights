@@ -4,6 +4,8 @@ export type Database = BetterSqlite3.Database;
 
 export type RunResult = BetterSqlite3.RunResult;
 
+export type IdRow = { id: string };
+
 export type NamedParameters = Record<string, unknown>;
 
 export type Statement<Row> = BetterSqlite3.Statement<NamedParameters, Row>;

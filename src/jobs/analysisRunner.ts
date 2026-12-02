@@ -13,12 +13,20 @@ export const createAnalysisRunner = ({
 }: AnalysisRunnerDependencies): RunAnalysisJob => {
   const saveResponse = (id: string, rawResponse: string): void => {
     const parsed = parseAnalysisResult(rawResponse);
-    if (parsed.ok) {
-      feedbackStore.completeAnalysis(database, { id, rawResponse, result: parsed.result });
-      logger.info({ feedbackId: id }, 'Analysis done');
-    } else {
+    if (!parsed.ok) {
       feedbackStore.failAnalysis(database, { id, error: parsed.error, rawResponse });
       logger.warn({ feedbackId: id, reason: parsed.error }, 'AI response rejected');
+      return;
+    }
+    const saved = feedbackStore.completeAnalysis(database, {
+      id,
+      rawResponse,
+      result: parsed.result,
+    });
+    if (saved) {
+      logger.info({ feedbackId: id }, 'Analysis done');
+    } else {
+      logger.warn({ feedbackId: id }, 'Feedback left ANALYZING before its result was saved');
     }
   };
 

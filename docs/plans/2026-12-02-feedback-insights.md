@@ -64,6 +64,7 @@ src/
   config.ts                    environment config (zod)
   constants/
     feedbackStatuses.ts        RECEIVED | ANALYZING | DONE | FAILED
+    http.ts                    HTTP statuses, error codes, page size limits
   types/                       every type in the app; nothing outside this folder declares one (ESLint-enforced)
     analysis.ts                AnalysisResult, ParsedAnalysis, AnalyzeFeedback, ClaudeAnalyzerOptions
     config.ts                  Config
@@ -92,9 +93,12 @@ src/
     feedbackActions.ts         submitFeedback / listFeedback / getFeedback / retryAnalysis
   routes/
     feedbackRoutes.ts          HTTP routes: validate with schemas/, call actions/, map responses (snake_case)
+  errors/
+    appErrors.ts               AppError + InvalidRequestError, NotFoundError, ConflictError (codes, no HTTP)
   http/
-    createHttpServer.ts        Fastify instance: routes, error handler, static demo page
-    httpErrors.ts              NotFoundError, ConflictError, InvalidRequestError + handleHttpError
+    createHttpServer.ts        Fastify instance: routes, error handler, 404 handler, static demo page
+    httpErrors.ts              toHttpErrorReply: the one place errors become HTTP statuses and bodies
+    feedbackResponse.ts        toFeedbackSummary / toFeedbackDetail (snake_case wire format)
 public/index.html              minimal demo page
 tests/                         mirrors src/
 ```
