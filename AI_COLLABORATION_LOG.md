@@ -60,6 +60,9 @@
 - **Measured, not guessed.** When I asked whether the system would hold 500k items, the AI seeded a 500k-row database and timed the real store functions.
   - That revealed its own query `WHERE @status IS NULL OR status = @status`, which defeats the status index: 92 ms full scans, and the demo page ran it on every poll.
   - The fix was split queries plus a `(status, created_at)` index, bringing it to 0.01 ms. A query-plan test now guards against regressions.
+- **Redesign modelled on feedback platforms, checked in the browser.** I asked for a sleeker UI modelled on leading feedback tools. The AI took the patterns from Productboard, Canny, Chattermill and Thematic: an inbox with status tabs and counts, feature-request tags with confidence, and an insights panel showing sentiment split and top requests. Screenshots of the running page caught two flaws:
+  1. Every "Top requests" bar was full, because bars were scaled to the top request and every request had 1 mention. They now show the share of analyzed feedback asking for it.
+  2. The reveal animation replayed on _every_ analyzed item whenever the list re-rendered, so the whole inbox flashed. It now plays only for an item that finishes while you watch. Verified: 0 animate on reload, and exactly 1 animates after a new analysis.
 - **A test that couldn't work.** To test "a failed save must still end in FAILED", the AI mocked an ES module export with `vi.spyOn`, which ES modules don't allow. It was replaced with a real SQLite trigger that aborts the update.
 - **Checked rather than trusted.** Structured output looked like enough validation on its own. Printing the JSON schema the SDK actually sends showed that it drops the 0–1 range on `confidence` and the non-blank checks. So local zod validation stays mandatory.
 
