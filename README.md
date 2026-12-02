@@ -6,12 +6,14 @@ A small Node.js service that accepts free-text user feedback, stores it, and ana
 - **AI collaboration log:** [AI_COLLABORATION_LOG.md](AI_COLLABORATION_LOG.md)
 - **Implementation plan the AI worked from:** [docs/plans/2026-12-02-feedback-insights.md](docs/plans/2026-12-02-feedback-insights.md)
 
+![Feedback inbox: share feedback on the left with a sentiment split and top requests; analyzed feedback on the right with feature-request tags and a suggested next step](docs/screenshot.jpg)
+
 ## Setup
 
 ```bash
 cp .env.example .env      # then set ANTHROPIC_API_KEY
 npm install
-npm run dev               # http://localhost:3000 serves a small demo page
+npm run dev               # http://localhost:3000 opens the feedback inbox
 ```
 
 | Command                              | What it does                                                        |
@@ -29,6 +31,17 @@ Optional environment variables (defaults in [src/constants/config.ts](src/consta
 | `ANTHROPIC_MODEL`      | `claude-haiku-5-5` |
 | `ANALYSIS_CONCURRENCY` | `2`                |
 | `MAX_CONTENT_LENGTH`   | `5000`             |
+
+## Feedback inbox
+
+`npm run dev` serves a single-page inbox at http://localhost:3000. It's plain HTML, CSS and JS in [public/index.html](public/index.html), with no build step. The layout follows common feedback-platform patterns:
+
+- **Share feedback:** a form with a character counter. ⌘/Ctrl+Enter sends.
+- **Inbox:** status tabs with live counts (All, Analyzing, Analyzed, Failed). Each item shows its sentiment, its feature requests as tags with a confidence meter, and the AI's suggested next step. Failed items show a readable error and a Retry button.
+- **Insights:** the sentiment split across analyzed feedback, and the top feature requests grouped across items, each showing how much of the feedback asks for it.
+- **Live updates:** a skeleton placeholder while an item is analyzed, then the result fades in. A top-bar indicator shows "Analyzing N" or "Up to date".
+
+All user and AI text is rendered with `textContent`, never `innerHTML`, so feedback containing markup is shown as text.
 
 ## API
 
@@ -120,10 +133,12 @@ Code is organized by layer:
 - The database, not the queue, is the source of truth, so a restart loses no work.
 - _Trade-off:_ it doesn't scale beyond one process. In production I'd use BullMQ (Redis) or SQS behind the same `enqueue` interface. The claim step already makes repeated deliveries harmless.
 
-**Demo page updates.**
+**Inbox updates.**
 
 - The page polls `GET /feedback` every 2s, but only while some feedback is `RECEIVED` or `ANALYZING`. It stops once everything is settled, restarts after a submit or retry, and pauses while the browser tab is hidden.
+- The list re-renders only when the data changes, so polling never steals focus or a click. The reveal animation plays only for an item that finishes while the page is open.
 - _Trade-off:_ polling is simple and needs no server changes, but it's still pull-based. See push events under "Future enhancements".
+- _Trade-off:_ the tab counts and insights are computed in the browser from the latest 100 items, which is enough for a demo but not exact for a large inbox.
 
 **Single table.** The raw response, the result and the error live on the feedback row. _Trade-off:_ a retry overwrites the previous attempt's raw response, so there's no attempt history.
 
@@ -133,7 +148,7 @@ Code is organized by layer:
 - The system prompt gives the model a role and context, explains why each rule exists, defines every field (including mixed sentiment, bug reports versus feature requests, and a calibrated confidence scale), and treats the feedback as untrusted data.
 - **Prompt caching** is on. The cache breakpoint sits on the system prompt, the part every request shares, not on the whole request: the feedback differs every time, so a breakpoint there would never be read back. Verified against the API, the first call writes 1,200 tokens (system prompt plus output schema) and every later call within 5 minutes reads them back, leaving about 40 uncached input tokens per request.
 
-**Not covered** (out of scope per the brief): authentication, deployment, UI polish.
+**Not covered** (out of scope per the brief): authentication and deployment. UI polish wasn't graded either; the inbox was polished afterwards to make the demo easier to follow.
 
 ## Scaling: measured at 500k items
 
@@ -169,4 +184,5 @@ Code is organized by layer:
 - Automatic retry of `FAILED` items with backoff and a dead-letter state, instead of manual retry only.
 - A small evaluation set of labelled feedback to measure classification quality, and use it to tune the prompt and add few-shot examples. Prompt caching already covers a longer prompt.
 - A durable queue (BullMQ or SQS), plus metrics for queue depth, failure rate and latency.
+- Server-side counts and insights (an aggregate endpoint), so the inbox stays exact beyond the latest 100 items.
 - Cursor-based pagination, schema migrations and a Dockerfile.
