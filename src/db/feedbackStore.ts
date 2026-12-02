@@ -45,10 +45,16 @@ export const saveIfNew = (database: Database, content: string): SaveResult => {
 export const findById = (database: Database, id: string): Feedback | undefined =>
   toOptionalFeedback(prepare<FeedbackRow>(database, feedbackQueries.selectById).get({ id }));
 
-export const list = (database: Database, { status, limit, offset }: ListQuery): Feedback[] =>
-  prepare<FeedbackRow>(database, feedbackQueries.selectPage)
-    .all({ status: status ?? null, limit, offset })
-    .map(toFeedback);
+export const list = (database: Database, { status, limit, offset }: ListQuery): Feedback[] => {
+  const rows = status
+    ? prepare<FeedbackRow>(database, feedbackQueries.selectPageByStatus).all({
+        status,
+        limit,
+        offset,
+      })
+    : prepare<FeedbackRow>(database, feedbackQueries.selectPage).all({ limit, offset });
+  return rows.map(toFeedback);
+};
 
 export const findIdsByStatus = (database: Database, status: FeedbackStatus): string[] =>
   prepare<IdRow>(database, feedbackQueries.selectIdsByStatus)
