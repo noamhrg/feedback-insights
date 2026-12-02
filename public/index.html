@@ -3,29 +3,38 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Feedback insights</title>
+    <title>Feedback inbox</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <style>
       :root {
-        --background: #f4f6f9;
+        --canvas: #f6f7fb;
         --surface: #ffffff;
-        --ink: #1d2633;
-        --muted: #5c6778;
-        --line: #d9dfe7;
-        --analyzing: #2e6bd9;
-        --done: #1e8657;
-        --failed: #c23a2e;
-        --radius: 6px;
-        font-family: 'IBM Plex Sans', system-ui, sans-serif;
-        font-size: 16px;
+        --ink: #171a2b;
+        --muted: #6a7085;
+        --faint: #9aa0b4;
+        --line: #e4e7f0;
+        --brand: #3a4be0;
+        --brand-soft: #eceefe;
+        --positive: #12946b;
+        --positive-soft: #e3f5ee;
+        --neutral: #8a90a6;
+        --neutral-soft: #eef0f5;
+        --negative: #d6453d;
+        --negative-soft: #fcebea;
+        --radius-panel: 14px;
+        --radius-control: 9px;
+        --shadow-panel: 0 1px 2px rgb(23 26 43 / 4%), 0 8px 24px -12px rgb(23 26 43 / 12%);
+        font-family: 'Figtree', system-ui, sans-serif;
+        font-size: 15px;
         line-height: 1.5;
         color: var(--ink);
-        background: var(--background);
+        background: var(--canvas);
+        font-variant-numeric: tabular-nums;
       }
 
       * {
@@ -36,121 +45,336 @@
         margin: 0;
       }
 
-      .layout {
-        display: grid;
-        grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
-        gap: 48px;
-        max-width: 1120px;
-        margin: 0 auto;
-        padding: 48px 32px;
-      }
-
-      .compose {
-        position: sticky;
-        top: 48px;
-        align-self: start;
-      }
-
-      h1 {
-        margin: 0 0 8px;
-        font-size: 1.75rem;
-        font-weight: 600;
-        line-height: 1.2;
-      }
-
-      .intro {
-        margin: 0 0 24px;
-        color: var(--muted);
-      }
-
-      label {
-        display: block;
-        margin-bottom: 8px;
-        font-weight: 500;
-      }
-
+      button,
       textarea {
-        width: 100%;
-        min-height: 140px;
-        padding: 12px;
         font: inherit;
         color: inherit;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        resize: vertical;
       }
 
       button {
-        font: inherit;
-        font-weight: 500;
         cursor: pointer;
-        border-radius: var(--radius);
       }
 
-      button:focus-visible,
-      textarea:focus-visible {
-        outline: 3px solid var(--analyzing);
+      :focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent);
         outline-offset: 2px;
       }
 
-      .primary {
-        margin-top: 12px;
-        width: 100%;
-        padding: 10px 16px;
-        color: #ffffff;
-        background: var(--ink);
-        border: none;
-      }
-
-      .primary:disabled {
-        opacity: 0.6;
-        cursor: progress;
-      }
-
-      .notice {
-        min-height: 1.5em;
-        margin: 12px 0 0;
-        color: var(--muted);
-      }
-
-      .notice.is-error {
-        color: var(--failed);
-      }
-
-      .feed-header {
+      /* Top bar */
+      .topbar {
         display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
         align-items: center;
         justify-content: space-between;
-        padding-bottom: 16px;
+        gap: 16px;
+        padding: 14px 32px;
+        background: var(--surface);
         border-bottom: 1px solid var(--line);
       }
 
-      h2 {
-        margin: 0;
-        font-size: 1.125rem;
-        font-weight: 600;
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1.0625rem;
+        font-weight: 700;
       }
 
-      .filters {
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        color: #ffffff;
+        background: var(--brand);
+        border-radius: 8px;
+      }
+
+      .live {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      .live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--positive);
+      }
+
+      .live.is-busy .live-dot {
+        background: var(--brand);
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+
+      /* Layout */
+      .layout {
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        gap: 24px;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 28px 32px 48px;
+      }
+
+      .sidebar {
+        display: grid;
+        gap: 24px;
+        align-content: start;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-panel);
+        box-shadow: var(--shadow-panel);
+      }
+
+      .panel-body {
+        padding: 20px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-weight: 650;
+        line-height: 1.25;
+      }
+
+      h2 {
+        font-size: 1.0625rem;
+      }
+
+      .hint {
+        margin: 4px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      /* Composer */
+      .composer textarea {
+        display: block;
+        width: 100%;
+        min-height: 120px;
+        margin-top: 14px;
+        padding: 12px 14px;
+        background: var(--canvas);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+        resize: vertical;
+        transition: border-color 120ms, background 120ms;
+      }
+
+      .composer textarea:focus {
+        background: var(--surface);
+        border-color: var(--brand);
+        outline: none;
+        box-shadow: 0 0 0 3px var(--brand-soft);
+      }
+
+      .composer-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .counter {
+        font-size: 0.8125rem;
+        color: var(--faint);
+      }
+
+      .counter.is-over {
+        color: var(--negative);
+      }
+
+      .button-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        font-weight: 600;
+        color: #ffffff;
+        background: var(--brand);
+        border: none;
+        border-radius: var(--radius-control);
+        transition: background 120ms;
+      }
+
+      .button-primary:hover {
+        background: color-mix(in srgb, var(--brand) 88%, black);
+      }
+
+      .button-primary:disabled {
+        opacity: 0.55;
+        cursor: progress;
+      }
+
+      .shortcut {
+        font-size: 0.75rem;
+        font-weight: 500;
+        opacity: 0.75;
+      }
+
+      .notice {
+        margin: 12px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      .notice:empty {
+        display: none;
+      }
+
+      .notice.is-error {
+        color: var(--negative);
+      }
+
+      /* Insights */
+      .insights {
+        display: grid;
+        gap: 22px;
+      }
+
+      .sentiment-bar {
+        display: flex;
+        height: 14px;
+        margin-top: 14px;
+        overflow: hidden;
+        background: var(--neutral-soft);
+        border-radius: 999px;
+      }
+
+      .sentiment-bar span {
+        transition: flex-grow 400ms ease;
+      }
+
+      .legend {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .legend li {
+        display: grid;
+        gap: 2px;
+        font-size: 0.8125rem;
+        color: var(--muted);
+      }
+
+      .legend strong {
+        font-size: 1.375rem;
+        font-weight: 650;
+        color: var(--ink);
+      }
+
+      .legend .swatch {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-right: 6px;
+        border-radius: 50%;
+      }
+
+      .requests {
+        display: grid;
+        gap: 12px;
+        margin: 14px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .request-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px 12px;
+        font-size: 0.875rem;
+      }
+
+      .request-title {
+        font-weight: 550;
+      }
+
+      .request-count {
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .request-meter {
+        grid-column: 1 / -1;
+        height: 6px;
+        background: var(--brand-soft);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .request-meter span {
+        display: block;
+        height: 100%;
+        background: var(--brand);
+        border-radius: inherit;
+      }
+
+      .insights-empty {
+        margin: 12px 0 0;
+        font-size: 0.875rem;
+        color: var(--muted);
+      }
+
+      /* Inbox */
+      .inbox-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .tabs {
         display: flex;
         flex-wrap: wrap;
         gap: 4px;
+        padding: 3px;
+        background: var(--canvas);
+        border-radius: 10px;
       }
 
-      .filter {
-        padding: 4px 12px;
+      .tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        font-size: 0.875rem;
+        font-weight: 550;
         color: var(--muted);
         background: transparent;
-        border: 1px solid transparent;
+        border: none;
+        border-radius: 8px;
       }
 
-      .filter[aria-pressed='true'] {
+      .tab[aria-pressed='true'] {
         color: var(--ink);
         background: var(--surface);
-        border-color: var(--line);
+        box-shadow: 0 1px 2px rgb(23 26 43 / 10%);
+      }
+
+      .tab-count {
+        min-width: 20px;
+        padding: 0 6px;
+        font-size: 0.75rem;
+        line-height: 18px;
+        text-align: center;
+        background: var(--line);
+        border-radius: 999px;
       }
 
       .items {
@@ -160,185 +384,367 @@
       }
 
       .item {
-        padding: 24px 0;
+        display: grid;
+        gap: 12px;
+        padding: 18px 20px;
         border-bottom: 1px solid var(--line);
       }
 
+      .item:last-child {
+        border-bottom: none;
+      }
+
+      .item-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
       .content {
-        margin: 0 0 16px;
-        max-width: 68ch;
-        font-size: 1.0625rem;
+        margin: 0;
+        max-width: 70ch;
+        font-size: 0.975rem;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
 
-      .lifecycle {
+      .item-meta {
         display: flex;
-        gap: 4px;
-        margin: 0 0 16px;
+        flex-shrink: 0;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+
+      .time {
+        font-size: 0.8125rem;
+        color: var(--faint);
+        white-space: nowrap;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 10px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+
+      .chip::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .chip-received {
+        color: var(--muted);
+        background: var(--neutral-soft);
+      }
+
+      .chip-analyzing {
+        color: var(--brand);
+        background: var(--brand-soft);
+      }
+
+      .chip-analyzing::before {
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+
+      .chip-failed {
+        color: var(--negative);
+        background: var(--negative-soft);
+      }
+
+      .chip-positive {
+        color: var(--positive);
+        background: var(--positive-soft);
+      }
+
+      .chip-neutral {
+        color: #5d637a;
+        background: var(--neutral-soft);
+      }
+
+      .chip-negative {
+        color: var(--negative);
+        background: var(--negative-soft);
+      }
+
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
         padding: 0;
         list-style: none;
-        font-size: 0.875rem;
       }
 
-      .step {
-        padding: 2px 10px;
-        color: var(--muted);
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px;
+        font-size: 0.8125rem;
+        background: var(--canvas);
         border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+
+      .tag-confidence {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--muted);
+      }
+
+      .tag-meter {
+        width: 28px;
+        height: 4px;
+        background: var(--line);
         border-radius: 999px;
+        overflow: hidden;
       }
 
-      .step.is-past {
-        color: var(--ink);
+      .tag-meter span {
+        display: block;
+        height: 100%;
+        background: var(--brand);
       }
 
-      .step.is-current {
-        color: #ffffff;
-        border-color: transparent;
-        background: var(--muted);
+      .insight {
+        display: flex;
+        gap: 10px;
+        max-width: 70ch;
+        margin: 0;
+        padding: 10px 12px;
+        font-size: 0.9rem;
+        background: var(--brand-soft);
+        border-radius: var(--radius-control);
       }
 
-      .step.is-current.analyzing {
-        background: var(--analyzing);
-        animation: pulse 1.4s ease-in-out infinite;
-      }
-
-      .step.is-current.done {
-        background: var(--done);
-      }
-
-      .step.is-current.failed {
-        background: var(--failed);
-      }
-
-      @keyframes pulse {
-        50% {
-          opacity: 0.55;
-        }
+      .insight svg {
+        flex-shrink: 0;
+        margin-top: 2px;
+        color: var(--brand);
       }
 
       .analysis {
         display: grid;
-        grid-template-columns: max-content 1fr;
-        gap: 6px 16px;
-        margin: 0;
-        max-width: 68ch;
+        gap: 10px;
       }
 
-      .analysis dt {
-        color: var(--muted);
+      .analysis.is-new {
+        animation: reveal 320ms ease-out;
       }
 
-      .analysis dd {
-        margin: 0;
+      .skeleton {
+        display: grid;
+        gap: 8px;
       }
 
-      .sentiment-positive {
-        color: var(--done);
+      .skeleton span {
+        height: 10px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--line), var(--canvas), var(--line));
+        background-size: 200% 100%;
+        animation: shimmer 1.4s linear infinite;
       }
 
-      .sentiment-negative {
-        color: var(--failed);
+      .skeleton span:nth-child(1) {
+        width: 38%;
       }
 
-      .requests {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .confidence {
-        color: var(--muted);
+      .skeleton span:nth-child(2) {
+        width: 72%;
       }
 
       .failure {
-        margin: 0 0 12px;
-        padding: 12px;
-        max-width: 68ch;
-        color: var(--failed);
-        background: #fbeeed;
-        border-radius: var(--radius);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 16px;
+        padding: 10px 12px;
+        font-size: 0.875rem;
+        color: var(--negative);
+        background: var(--negative-soft);
+        border-radius: var(--radius-control);
+      }
+
+      .failure p {
+        flex: 1 1 240px;
+        margin: 0;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
 
-      .meta {
-        margin: 12px 0 0;
+      .button-secondary {
+        padding: 6px 12px;
         font-size: 0.875rem;
-        color: var(--muted);
-      }
-
-      .secondary {
-        padding: 6px 14px;
+        font-weight: 600;
         color: var(--ink);
         background: var(--surface);
         border: 1px solid var(--line);
+        border-radius: var(--radius-control);
+      }
+
+      .button-secondary:hover {
+        border-color: var(--faint);
+      }
+
+      .attempts {
+        font-size: 0.8125rem;
+        color: var(--faint);
       }
 
       .empty {
-        padding: 48px 0;
+        padding: 56px 20px;
+        text-align: center;
         color: var(--muted);
       }
 
-      @media (max-width: 760px) {
+      .empty strong {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 1rem;
+        color: var(--ink);
+      }
+
+      @keyframes pulse {
+        50% {
+          opacity: 0.35;
+        }
+      }
+
+      @keyframes shimmer {
+        to {
+          background-position: -200% 0;
+        }
+      }
+
+      @keyframes reveal {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+      }
+
+      @media (max-width: 880px) {
         .layout {
           grid-template-columns: 1fr;
-          gap: 32px;
-          padding: 24px 16px;
+          padding: 20px 16px 40px;
         }
 
-        .compose {
-          position: static;
+        .topbar {
+          padding: 12px 16px;
+        }
+
+        .item-head {
+          flex-direction: column;
+        }
+
+        .item-meta {
+          flex-direction: row;
+          align-items: center;
+        }
+
+        .tabs {
+          flex-wrap: nowrap;
+          width: 100%;
+          overflow-x: auto;
+        }
+
+        .tab {
+          flex: 1 0 auto;
+          justify-content: center;
+          padding: 5px 8px;
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .step.is-current.analyzing {
-          animation: none;
+        *,
+        *::before {
+          animation: none !important;
+          transition: none !important;
         }
       }
     </style>
   </head>
   <body>
-    <main class="layout">
-      <section class="compose" aria-labelledby="compose-title">
-        <h1 id="compose-title">Feedback insights</h1>
-        <p class="intro">
-          Send feedback and watch it get analyzed: sentiment, feature requests and one thing to act
-          on.
-        </p>
-        <form id="feedback-form">
-          <label for="feedback-content">Your feedback</label>
-          <textarea
-            id="feedback-content"
-            name="content"
-            maxlength="5000"
-            required
-            placeholder="The unified inbox is great, but I wish I could snooze emails until tomorrow."
-          ></textarea>
-          <button class="primary" type="submit">Send feedback</button>
-          <p class="notice" id="notice" role="status"></p>
-        </form>
-      </section>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </span>
+        Feedback inbox
+      </div>
+      <div class="live" id="live" role="status">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="live-text">Up to date</span>
+      </div>
+    </header>
 
-      <section aria-labelledby="feed-title">
-        <div class="feed-header">
-          <h2 id="feed-title">Submitted feedback</h2>
-          <div class="filters" role="group" aria-label="Filter by status">
-            <button class="filter" type="button" data-status="" aria-pressed="true">All</button>
-            <button class="filter" type="button" data-status="RECEIVED" aria-pressed="false">
-              Received
-            </button>
-            <button class="filter" type="button" data-status="ANALYZING" aria-pressed="false">
-              Analyzing
-            </button>
-            <button class="filter" type="button" data-status="DONE" aria-pressed="false">
-              Done
-            </button>
-            <button class="filter" type="button" data-status="FAILED" aria-pressed="false">
-              Failed
-            </button>
+    <main class="layout">
+      <div class="sidebar">
+        <section class="panel composer" aria-labelledby="composer-title">
+          <form class="panel-body" id="feedback-form">
+            <h2 id="composer-title">Share feedback</h2>
+            <p class="hint">Each submission is analyzed for sentiment, feature requests and a next step.</p>
+            <textarea
+              id="feedback-content"
+              name="content"
+              maxlength="5000"
+              required
+              aria-label="Feedback"
+              placeholder="The unified inbox is great, but I wish I could snooze emails until tomorrow."
+            ></textarea>
+            <div class="composer-footer">
+              <span class="counter" id="counter">0 / 5000</span>
+              <button class="button-primary" type="submit">
+                Send feedback <span class="shortcut" aria-hidden="true">⌘↵</span>
+              </button>
+            </div>
+            <p class="notice" id="notice" role="status"></p>
+          </form>
+        </section>
+
+        <section class="panel" aria-labelledby="insights-title">
+          <div class="panel-body insights">
+            <div>
+              <h2 id="insights-title">Sentiment</h2>
+              <p class="hint" id="insights-basis">No analyzed feedback yet</p>
+              <div class="sentiment-bar" id="sentiment-bar" role="img" aria-label="No sentiment data yet">
+                <span id="bar-positive" style="flex-grow: 0; background: var(--positive)"></span>
+                <span id="bar-neutral" style="flex-grow: 0; background: var(--neutral)"></span>
+                <span id="bar-negative" style="flex-grow: 0; background: var(--negative)"></span>
+              </div>
+              <ul class="legend">
+                <li><span><span class="swatch" style="background: var(--positive)"></span>Positive</span><strong id="share-positive">0%</strong></li>
+                <li><span><span class="swatch" style="background: var(--neutral)"></span>Neutral</span><strong id="share-neutral">0%</strong></li>
+                <li><span><span class="swatch" style="background: var(--negative)"></span>Negative</span><strong id="share-negative">0%</strong></li>
+              </ul>
+            </div>
+            <div>
+              <h2>Top requests</h2>
+              <ol class="requests" id="top-requests"></ol>
+              <p class="insights-empty" id="requests-empty">Feature requests appear here once feedback is analyzed.</p>
+            </div>
           </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-labelledby="inbox-title">
+        <div class="inbox-header">
+          <h2 id="inbox-title">Inbox</h2>
+          <div class="tabs" role="group" aria-label="Filter by status" id="tabs"></div>
         </div>
         <ul class="items" id="items" aria-live="polite"></ul>
       </section>
@@ -348,22 +754,43 @@
       // All user and AI text is inserted with textContent, never innerHTML, so feedback containing
       // markup is displayed as text and cannot run in the page.
       const POLL_INTERVAL_MS = 2000;
-      const STEPS = [
-        { status: 'RECEIVED', label: 'Received' },
+      const PAGE_SIZE = 100;
+      const TOP_REQUEST_LIMIT = 5;
+      const MAX_CONTENT_LENGTH = 5000;
+      const NOTICE_DURATION_MS = 4000;
+      const PENDING_STATUSES = ['RECEIVED', 'ANALYZING'];
+      const SENTIMENTS = ['positive', 'neutral', 'negative'];
+      const TABS = [
+        { status: '', label: 'All' },
         { status: 'ANALYZING', label: 'Analyzing' },
-        { status: 'DONE', label: 'Done' },
+        { status: 'DONE', label: 'Analyzed' },
+        { status: 'FAILED', label: 'Failed' },
       ];
+      const STATUS_CHIPS = {
+        RECEIVED: { label: 'Queued', className: 'chip-received' },
+        ANALYZING: { label: 'Analyzing', className: 'chip-analyzing' },
+        FAILED: { label: 'Failed', className: 'chip-failed' },
+      };
 
       const form = document.getElementById('feedback-form');
       const contentInput = document.getElementById('feedback-content');
+      const counter = document.getElementById('counter');
       const notice = document.getElementById('notice');
       const itemList = document.getElementById('items');
-      const filterButtons = [...document.querySelectorAll('.filter')];
+      const tabList = document.getElementById('tabs');
+      const live = document.getElementById('live');
+      const liveText = document.getElementById('live-text');
+
+      let items = [];
       let statusFilter = '';
       let lastSnapshot = '';
       let pollTimer;
-      const PENDING_STATUSES = ['RECEIVED', 'ANALYZING'];
+      let noticeTimer;
+      // Status of each item at the previous render, so only analyses that finish while the page
+      // is open play the reveal animation, instead of every item on every re-render.
+      let previousStatusById = new Map();
 
+      // ---------- helpers ----------
       const element = (tag, className, text) => {
         const node = document.createElement(tag);
         if (className) node.className = className;
@@ -371,9 +798,48 @@
         return node;
       };
 
+      const icon = (pathData) => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', pathData);
+        svg.append(path);
+        return svg;
+      };
+      const LIGHTBULB = 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z';
+
+      const percent = (value) => `${Math.round(value * 100)}%`;
+      const isPending = (feedback) => PENDING_STATUSES.includes(feedback.status);
+
+      const timeAgo = (isoDate) => {
+        const seconds = Math.round((Date.now() - new Date(isoDate).getTime()) / 1000);
+        if (seconds < 45) return 'Just now';
+        const minutes = Math.round(seconds / 60);
+        if (minutes < 60) return `${minutes} min ago`;
+        const hours = Math.round(minutes / 60);
+        if (hours < 24) return `${hours} h ago`;
+        return new Date(isoDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      };
+
+      const clearNotice = () => {
+        clearTimeout(noticeTimer);
+        notice.textContent = '';
+      };
+
+      // Confirmations fade out on their own; errors stay until the person acts on them
+      // (starts typing or tries again), so they are never missed.
       const showNotice = (message, isError = false) => {
+        clearTimeout(noticeTimer);
         notice.textContent = message;
         notice.classList.toggle('is-error', isError);
+        if (!isError) noticeTimer = setTimeout(clearNotice, NOTICE_DURATION_MS);
       };
 
       const request = async (url, options) => {
@@ -383,81 +849,197 @@
         return body;
       };
 
-      const renderLifecycle = (status) => {
-        const steps = status === 'FAILED'
-          ? [...STEPS.slice(0, 2), { status: 'FAILED', label: 'Failed' }]
-          : STEPS;
-        const currentIndex = steps.findIndex((step) => step.status === status);
-        const track = element('ol', 'lifecycle');
-        track.setAttribute('aria-label', `Status: ${status.toLowerCase()}`);
-        steps.forEach((step, index) => {
-          const stateClass =
-            index < currentIndex ? 'is-past' : index === currentIndex ? 'is-current' : '';
-          track.append(element('li', `step ${stateClass} ${step.status.toLowerCase()}`, step.label));
+      // ---------- insights ----------
+      const renderSentiment = (analyzed) => {
+        const total = analyzed.length;
+        document.getElementById('insights-basis').textContent =
+          total === 0
+            ? 'No analyzed feedback yet'
+            : `Across ${total} analyzed ${total === 1 ? 'item' : 'items'}`;
+        const summary = SENTIMENTS.map((sentiment) => {
+          const count = analyzed.filter((feedback) => feedback.analysis.sentiment === sentiment).length;
+          const share = total === 0 ? 0 : count / total;
+          document.getElementById(`bar-${sentiment}`).style.flexGrow = String(share);
+          document.getElementById(`share-${sentiment}`).textContent = percent(share);
+          return `${percent(share)} ${sentiment}`;
         });
-        return track;
+        document
+          .getElementById('sentiment-bar')
+          .setAttribute('aria-label', total === 0 ? 'No sentiment data yet' : summary.join(', '));
       };
 
-      const renderAnalysis = ({ sentiment, feature_requests, actionable_insight }) => {
-        const details = element('dl', 'analysis');
-        details.append(element('dt', '', 'Sentiment'));
-        details.append(element('dd', `sentiment-${sentiment}`, sentiment));
+      // Groups the AI's feature requests by title across all analyzed feedback, like a theme view.
+      const topRequests = (analyzed) => {
+        const byTitle = new Map();
+        analyzed.forEach(({ analysis }) =>
+          analysis.feature_requests.forEach(({ title, confidence }) => {
+            const key = title.trim().toLowerCase();
+            const group = byTitle.get(key) ?? { title, count: 0, confidenceSum: 0 };
+            group.count += 1;
+            group.confidenceSum += confidence;
+            byTitle.set(key, group);
+          }),
+        );
+        return [...byTitle.values()]
+          .sort((a, b) => b.count - a.count || b.confidenceSum - a.confidenceSum)
+          .slice(0, TOP_REQUEST_LIMIT);
+      };
 
-        details.append(element('dt', '', 'Requests'));
-        const requests = element('dd');
-        if (feature_requests.length === 0) {
-          requests.textContent = 'None';
-        } else {
-          const list = element('ul', 'requests');
+      const renderTopRequests = (analyzed) => {
+        const groups = topRequests(analyzed);
+        const list = document.getElementById('top-requests');
+        list.replaceChildren(
+          ...groups.map(({ title, count }) => {
+            const row = element('li', 'request-row');
+            row.append(element('span', 'request-title', title));
+            row.append(element('span', 'request-count', `${count} of ${analyzed.length}`));
+            // The bar is the share of analyzed feedback asking for this, not a ranking artefact.
+            const meter = element('span', 'request-meter');
+            meter.setAttribute('aria-label', `Requested in ${count} of ${analyzed.length} analyzed items`);
+            const fill = element('span');
+            fill.style.width = percent(count / analyzed.length);
+            meter.append(fill);
+            row.append(meter);
+            return row;
+          }),
+        );
+        document.getElementById('requests-empty').hidden = groups.length > 0;
+      };
+
+      // ---------- inbox ----------
+      const renderTabs = () => {
+        tabList.replaceChildren(
+          ...TABS.map(({ status, label }) => {
+            const count = status ? items.filter((feedback) => feedback.status === status).length : items.length;
+            const tab = element('button', 'tab', label);
+            tab.type = 'button';
+            tab.setAttribute('aria-pressed', String(status === statusFilter));
+            tab.append(element('span', 'tab-count', String(count)));
+            tab.addEventListener('click', () => {
+              statusFilter = status;
+              render();
+            });
+            return tab;
+          }),
+        );
+      };
+
+      const renderAnalysis = ({ feature_requests, actionable_insight }, isNew) => {
+        const analysis = element('div', isNew ? 'analysis is-new' : 'analysis');
+        if (feature_requests.length > 0) {
+          const tags = element('ul', 'tags');
+          tags.setAttribute('aria-label', 'Feature requests');
           feature_requests.forEach(({ title, confidence }) => {
-            const entry = element('li', '', `${title} `);
-            entry.append(element('span', 'confidence', `${Math.round(confidence * 100)}%`));
-            list.append(entry);
+            const tag = element('li', 'tag', title);
+            const confidenceLabel = element('span', 'tag-confidence');
+            const meter = element('span', 'tag-meter');
+            const fill = element('span');
+            fill.style.width = percent(confidence);
+            meter.append(fill);
+            confidenceLabel.append(meter, percent(confidence));
+            confidenceLabel.setAttribute('aria-label', `${percent(confidence)} confidence`);
+            tag.append(confidenceLabel);
+            tags.append(tag);
           });
-          requests.append(list);
+          analysis.append(tags);
         }
-        details.append(requests);
+        const insight = element('p', 'insight');
+        insight.append(icon(LIGHTBULB), element('span', '', actionable_insight));
+        analysis.append(insight);
+        return analysis;
+      };
 
-        details.append(element('dt', '', 'Insight'));
-        details.append(element('dd', '', actionable_insight));
-        return details;
+      const renderSkeleton = () => {
+        const skeleton = element('div', 'skeleton');
+        skeleton.setAttribute('aria-label', 'Analysis in progress');
+        skeleton.append(element('span'), element('span'));
+        return skeleton;
+      };
+
+      const renderFailure = (feedback) => {
+        const failure = element('div', 'failure');
+        failure.append(element('p', '', feedback.last_error ?? 'Analysis failed'));
+        const retryButton = element('button', 'button-secondary', 'Retry analysis');
+        retryButton.type = 'button';
+        retryButton.addEventListener('click', () => retry(feedback.id, retryButton));
+        failure.append(retryButton);
+        return failure;
+      };
+
+      const statusChip = (feedback) => {
+        if (feedback.status === 'DONE') {
+          const { sentiment } = feedback.analysis;
+          return element('span', `chip chip-${sentiment}`, sentiment[0].toUpperCase() + sentiment.slice(1));
+        }
+        const { label, className } = STATUS_CHIPS[feedback.status];
+        return element('span', `chip ${className}`, label);
       };
 
       const renderItem = (feedback) => {
         const item = element('li', 'item');
-        item.append(element('p', 'content', feedback.content));
-        item.append(renderLifecycle(feedback.status));
+        const head = element('div', 'item-head');
+        head.append(element('p', 'content', feedback.content));
+        const meta = element('div', 'item-meta');
+        const time = element('time', 'time', timeAgo(feedback.created_at));
+        time.dateTime = feedback.created_at;
+        time.title = new Date(feedback.created_at).toLocaleString();
+        meta.append(statusChip(feedback), time);
+        head.append(meta);
+        item.append(head);
 
-        if (feedback.analysis) item.append(renderAnalysis(feedback.analysis));
-        if (feedback.status === 'FAILED') {
-          item.append(element('p', 'failure', feedback.last_error ?? 'Analysis failed'));
-          const retryButton = element('button', 'secondary', 'Retry analysis');
-          retryButton.type = 'button';
-          retryButton.addEventListener('click', () => retry(feedback.id, retryButton));
-          item.append(retryButton);
+        if (feedback.status === 'DONE') {
+          const justFinished = PENDING_STATUSES.includes(previousStatusById.get(feedback.id));
+          item.append(renderAnalysis(feedback.analysis, justFinished));
         }
-
-        const attempts = feedback.attempts === 1 ? '1 attempt' : `${feedback.attempts} attempts`;
-        const submitted = new Date(feedback.created_at).toLocaleString();
-        item.append(element('p', 'meta', `Submitted ${submitted}, ${attempts}`));
+        if (isPending(feedback)) item.append(renderSkeleton());
+        if (feedback.status === 'FAILED') item.append(renderFailure(feedback));
+        if (feedback.attempts > 1) {
+          item.append(element('span', 'attempts', `${feedback.attempts} attempts`));
+        }
         return item;
       };
 
+      const renderEmpty = () => {
+        const empty = element('li', 'empty');
+        if (statusFilter) {
+          empty.append(element('strong', '', 'Nothing here'));
+          empty.append(document.createTextNode('No feedback has this status right now.'));
+        } else {
+          empty.append(element('strong', '', 'Your inbox is empty'));
+          empty.append(document.createTextNode('Share some feedback to see it analyzed.'));
+        }
+        return empty;
+      };
+
+      const renderLiveStatus = () => {
+        const pendingCount = items.filter(isPending).length;
+        live.classList.toggle('is-busy', pendingCount > 0);
+        liveText.textContent = pendingCount > 0 ? `Analyzing ${pendingCount}` : 'Up to date';
+      };
+
+      const render = () => {
+        const visible = statusFilter
+          ? items.filter((feedback) => feedback.status === statusFilter)
+          : items;
+        const analyzed = items.filter((feedback) => feedback.status === 'DONE');
+        renderTabs();
+        renderLiveStatus();
+        renderSentiment(analyzed);
+        renderTopRequests(analyzed);
+        itemList.replaceChildren(...(visible.length > 0 ? visible.map(renderItem) : [renderEmpty()]));
+        previousStatusById = new Map(items.map((feedback) => [feedback.id, feedback.status]));
+      };
+
+      // ---------- data ----------
       const refresh = async () => {
         try {
-          const query = statusFilter ? `?status=${statusFilter}` : '';
-          const { items } = await request(`/feedback${query}`);
+          const page = await request(`/feedback?limit=${PAGE_SIZE}`);
           // Re-render only when something changed, so polling never steals focus or a click.
-          const snapshot = JSON.stringify({ statusFilter, items });
+          const snapshot = JSON.stringify(page.items);
           if (snapshot === lastSnapshot) return;
           lastSnapshot = snapshot;
-          itemList.replaceChildren(...items.map(renderItem));
-          if (items.length === 0) {
-            const message = statusFilter
-              ? 'No feedback with this status yet.'
-              : 'No feedback yet. Send some to see it analyzed.';
-            itemList.append(element('li', 'empty', message));
-          }
+          items = page.items;
+          render();
         } catch (error) {
           showNotice(`Could not load feedback: ${error.message}`, true);
         }
@@ -465,8 +1047,7 @@
 
       // Analysis runs in the background, so the page polls to show status changes, but only while
       // some feedback is still pending. Once everything is DONE or FAILED it stops; a submit or a
-      // retry starts it again. Pending items are counted across all statuses, not just the
-      // filtered view, so a filter never hides work that is still running.
+      // retry starts it again.
       const hasPendingFeedback = async () => {
         const pages = await Promise.all(
           PENDING_STATUSES.map((status) => request(`/feedback?status=${status}&limit=1`)),
@@ -498,8 +1079,7 @@
         await poll();
       };
 
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
+      const submit = async () => {
         const submitButton = form.querySelector('button[type="submit"]');
         submitButton.disabled = true;
         try {
@@ -510,32 +1090,55 @@
           });
           showNotice(
             feedback.duplicate
-              ? 'This feedback was already sent, so the existing entry is shown.'
+              ? 'This feedback was already shared, so the existing entry is shown.'
               : 'Feedback sent. Analysis has started.',
           );
           form.reset();
+          updateCounter();
         } catch (error) {
           showNotice(error.message, true);
         } finally {
           submitButton.disabled = false;
         }
         await poll();
+      };
+
+      const updateCounter = () => {
+        const length = contentInput.value.length;
+        counter.textContent = `${length} / ${MAX_CONTENT_LENGTH}`;
+        counter.classList.toggle('is-over', length >= MAX_CONTENT_LENGTH);
+      };
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submit();
       });
 
-      filterButtons.forEach((button) => {
-        button.addEventListener('click', () => {
-          statusFilter = button.dataset.status;
-          filterButtons.forEach((other) =>
-            other.setAttribute('aria-pressed', String(other === button)),
-          );
-          refresh();
-        });
+      contentInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      contentInput.addEventListener('input', () => {
+        updateCounter();
+        clearNotice();
       });
 
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) poll();
       });
 
+      // Relative times ("2 min ago") drift even when no data changes. Only their text is updated,
+      // so this never rebuilds the list or moves focus.
+      setInterval(() => {
+        document.querySelectorAll('time.time').forEach((time) => {
+          time.textContent = timeAgo(time.dateTime);
+        });
+      }, 60_000);
+
+      render();
       poll();
     </script>
   </body>
