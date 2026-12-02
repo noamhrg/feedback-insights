@@ -39,6 +39,18 @@ describe('Claude feedback analyzer', () => {
     expect(request.output_config?.format?.type).toBe('json_schema');
   });
 
+  it('caches the fixed system prompt but not the feedback, which differs on every call', async () => {
+    const { client, create } = clientReplying({ stop_reason: 'end_turn', content: [] });
+
+    await createClaudeFeedbackAnalyzer({ client, model: MODEL })('Great app');
+
+    const request = sentRequest(create);
+    const systemBlocks = request.system as Anthropic.TextBlockParam[];
+    expect(systemBlocks).toHaveLength(1);
+    expect(systemBlocks[0]?.cache_control).toEqual({ type: 'ephemeral' });
+    expect(request).not.toHaveProperty('cache_control');
+  });
+
   it('wraps the feedback in tags so it is treated as data, not instructions', async () => {
     const { client, create } = clientReplying({ stop_reason: 'end_turn', content: [] });
 
