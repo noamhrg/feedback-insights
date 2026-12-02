@@ -16,7 +16,7 @@ npm run dev               # http://localhost:3000 serves a small demo page
 
 | Command                              | What it does                                                        |
 | ------------------------------------ | ------------------------------------------------------------------- |
-| `npm test`                           | Runs the test suite (86 tests, no API key needed: the LLM is faked) |
+| `npm test`                           | Runs the test suite (87 tests, no API key needed: the LLM is faked) |
 | `npm run build && npm start`         | Compiles to `dist/` and runs the compiled server                    |
 | `npm run lint` / `npm run typecheck` | ESLint (strict) / `tsc --noEmit`                                    |
 
@@ -130,7 +130,8 @@ Code is organized by layer:
 **Model and prompt.**
 
 - Haiku 5.5 at low effort: classification doesn't need a larger model.
-- Prompt caching is not used, because the prompt is below the model's 512-token cache minimum. The prompt is laid out cache-ready (static first, feedback last), so turning caching on is a one-line change once the prompt grows.
+- The system prompt gives the model a role and context, explains why each rule exists, defines every field (including mixed sentiment, bug reports versus feature requests, and a calibrated confidence scale), and treats the feedback as untrusted data.
+- **Prompt caching** is on. The cache breakpoint sits on the system prompt, the part every request shares, not on the whole request: the feedback differs every time, so a breakpoint there would never be read back. Verified against the API, the first call writes 1,200 tokens (system prompt plus output schema) and every later call within 5 minutes reads them back, leaving about 40 uncached input tokens per request.
 
 **Not covered** (out of scope per the brief): authentication, deployment, UI polish.
 
@@ -151,7 +152,7 @@ Code is organized by layer:
 
 - Measured: about 1.25 analyses per second at the default concurrency of 2. A 500k backlog would take about 4–5 days.
 - At concurrency 50 it would take about 4–5 hours, if the Anthropic rate-limit tier allows that many requests. The SDK already backs off on 429.
-- Estimated cost: about $0.0002 per item on Haiku 5.5, so roughly $100 for 500k. The Message Batches API halves that for a backlog.
+- Estimated cost: about $0.00017 per item on Haiku 5.5 with prompt caching (1,200 cached input tokens, about 40 uncached, and an assumed ~300 output tokens), so roughly $85 for 500k, against about $135 without caching. The Message Batches API halves that for a backlog.
 
 **What would need to change beyond one machine:**
 
@@ -166,6 +167,6 @@ Code is organized by layer:
 
 - An `analysis_attempts` table, keeping each attempt's raw response and error.
 - Automatic retry of `FAILED` items with backoff and a dead-letter state, instead of manual retry only.
-- A small evaluation set of labelled feedback to measure classification quality. Use it to tune the prompt, add few-shot examples, and then turn on prompt caching.
+- A small evaluation set of labelled feedback to measure classification quality, and use it to tune the prompt and add few-shot examples. Prompt caching already covers a longer prompt.
 - A durable queue (BullMQ or SQS), plus metrics for queue depth, failure rate and latency.
 - Cursor-based pagination, schema migrations and a Dockerfile.
