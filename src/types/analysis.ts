@@ -14,7 +14,4 @@ export type ParsedJson = { ok: true; value: unknown } | { ok: false };
 // Validation is deliberately not the analyzer's job, so the raw reply can always be stored.
 export type AnalyzeFeedback = (content: string) => Promise<string>;
 
-// Body of an error response from the Claude API, as far as we read it.
-export type ClaudeApiErrorBody = { error?: { message?: string } } | undefined;
-
 export type ClaudeAnalyzerOptions = { client: Anthropic; model: string };

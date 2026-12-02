@@ -1,11 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { analysisResultSchema } from '../schemas/analysisResultSchema.js';
-import type {
-  AnalyzeFeedback,
-  ClaudeAnalyzerOptions,
-  ClaudeApiErrorBody,
-} from '../types/analysis.js';
+import { ANALYSIS_FAILURE_MESSAGES } from '../constants/analysisMessages.js';
+import { AnalysisFailedError } from '../errors/analysisErrors.js';
+import type { AnalyzeFeedback, ClaudeAnalyzerOptions } from '../types/analysis.js';
 
 // Room for the model's thinking plus a small JSON reply.
 const MAX_OUTPUT_TOKENS = 4096;
@@ -62,14 +60,6 @@ const textOf = (message: Anthropic.Message): string =>
     .map((block) => block.text)
     .join('');
 
-// Stored as the feedback's last_error, so it is kept short and readable: the status and the
-// API's own message, without the raw JSON body or request ids.
-const describeApiError = (error: InstanceType<typeof Anthropic.APIError>): string => {
-  const apiMessage = (error.error as ClaudeApiErrorBody)?.error?.message ?? error.message;
-  const status = error.status ?? 'no response';
-  return `Claude API request failed (${status}): ${apiMessage}`;
-};
-
 // The cache breakpoint sits on the system prompt, the part every request shares. A breakpoint on
 // the whole request would land on the feedback, which differs every time, so nothing would ever
 // be read back from the cache.
@@ -84,12 +74,14 @@ export const buildAnalysisRequest = (
   output_config: { effort: ANALYSIS_EFFORT, format: zodOutputFormat(analysisResultSchema) },
 });
 
-const withReadableApiErrors = async <Result>(request: Promise<Result>): Promise<Result> => {
+// Provider errors (bad API key, rate limits, outages, network) become one client-safe message.
+// The original error stays attached as `cause`, so the server log still has the full detail.
+const withSafeApiErrors = async <Result>(request: Promise<Result>): Promise<Result> => {
   try {
     return await request;
   } catch (error) {
     if (error instanceof Anthropic.APIError) {
-      throw new Error(describeApiError(error), { cause: error });
+      throw new AnalysisFailedError(ANALYSIS_FAILURE_MESSAGES.serviceUnavailable, { cause: error });
     }
     throw error;
   }
@@ -98,7 +90,7 @@ const withReadableApiErrors = async <Result>(request: Promise<Result>): Promise<
 export const createClaudeFeedbackAnalyzer =
   ({ client, model }: ClaudeAnalyzerOptions): AnalyzeFeedback =>
   async (content) => {
-    const message = await withReadableApiErrors(
+    const message = await withSafeApiErrors(
       client.messages.create(buildAnalysisRequest(model, content), {
         timeout: REQUEST_TIMEOUT_MS,
         maxRetries: MAX_RETRIES,
@@ -106,7 +98,7 @@ export const createClaudeFeedbackAnalyzer =
     );
 
     if (message.stop_reason === 'refusal') {
-      throw new Error('The model declined to analyze this feedback');
+      throw new AnalysisFailedError(ANALYSIS_FAILURE_MESSAGES.declined);
     }
     return textOf(message);
   };

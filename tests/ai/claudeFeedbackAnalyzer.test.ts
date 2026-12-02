@@ -1,6 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { createClaudeFeedbackAnalyzer } from '../../src/ai/claudeFeedbackAnalyzer.js';
+import { ANALYSIS_FAILURE_MESSAGES } from '../../src/constants/analysisMessages.js';
+import { AnalysisFailedError } from '../../src/errors/analysisErrors.js';
 
 const MODEL = 'claude-haiku-5-5';
 
@@ -73,20 +75,41 @@ describe('Claude feedback analyzer', () => {
     expect(sentContent.endsWith('</feedback>')).toBe(true);
   });
 
-  it('turns API errors into a short message without the raw body or request id', async () => {
+  const analyzeWithFailingClient = (apiError: Error) => {
+    const client = {
+      messages: { create: vi.fn(async () => Promise.reject(apiError)) },
+    } as unknown as Anthropic;
+    return createClaudeFeedbackAnalyzer({ client, model: MODEL })('Great app');
+  };
+
+  it('hides provider details such as an invalid API key behind a generic message', async () => {
     const authenticationError = new Anthropic.AuthenticationError(
       401,
       { type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } },
       '401 {"type":"error","request_id":"req_123"}',
       new Headers(),
     );
-    const client = {
-      messages: { create: vi.fn(async () => Promise.reject(authenticationError)) },
-    } as unknown as Anthropic;
 
-    await expect(
-      createClaudeFeedbackAnalyzer({ client, model: MODEL })('Great app'),
-    ).rejects.toThrow('Claude API request failed (401): invalid x-api-key');
+    const failure = await analyzeWithFailingClient(authenticationError).catch((error) => error);
+
+    expect(failure).toBeInstanceOf(AnalysisFailedError);
+    expect(failure.message).toBe(ANALYSIS_FAILURE_MESSAGES.serviceUnavailable);
+    expect(failure.message).not.toMatch(/key|401|req_/i);
+    expect(failure.cause).toBe(authenticationError);
+  });
+
+  it('gives the same generic message for rate limits and connection failures', async () => {
+    const rateLimited = new Anthropic.RateLimitError(429, undefined, 'rate limited', new Headers());
+    const unreachable = new Anthropic.APIConnectionError({
+      message: 'connect ECONNREFUSED 10.0.0.5:443',
+    });
+
+    await expect(analyzeWithFailingClient(rateLimited)).rejects.toThrow(
+      ANALYSIS_FAILURE_MESSAGES.serviceUnavailable,
+    );
+    await expect(analyzeWithFailingClient(unreachable)).rejects.toThrow(
+      ANALYSIS_FAILURE_MESSAGES.serviceUnavailable,
+    );
   });
 
   it('fails when the model declines to answer', async () => {
@@ -94,6 +117,6 @@ describe('Claude feedback analyzer', () => {
 
     await expect(
       createClaudeFeedbackAnalyzer({ client, model: MODEL })('Great app'),
-    ).rejects.toThrow(/declined/);
+    ).rejects.toThrow(ANALYSIS_FAILURE_MESSAGES.declined);
   });
 });

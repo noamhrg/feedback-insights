@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as feedbackStore from '../../src/db/feedbackStore.js';
 import { openDatabase } from '../../src/db/openDatabase.js';
 import type { Database } from '../../src/types/database.js';
+import { ANALYSIS_FAILURE_MESSAGES } from '../../src/constants/analysisMessages.js';
+import { AnalysisFailedError } from '../../src/errors/analysisErrors.js';
 import { createAnalysisRunner } from '../../src/jobs/analysisRunner.js';
 import type { AnalysisResult, AnalyzeFeedback } from '../../src/types/analysis.js';
 import { silentLogger } from '../helpers/silentLogger.js';
@@ -63,14 +65,37 @@ describe('analysis runner', () => {
     });
   });
 
-  it('marks the feedback FAILED with the error when the analyzer throws', async () => {
+  it('stores the safe message of an analysis failure', async () => {
     const id = saveFeedback();
 
     await runWith(async () => {
-      throw new Error('Request timed out');
+      throw new AnalysisFailedError(ANALYSIS_FAILURE_MESSAGES.serviceUnavailable);
     }, id);
 
-    expect(findFeedback(id)).toMatchObject({ status: 'FAILED', lastError: 'Request timed out' });
+    expect(findFeedback(id)).toMatchObject({
+      status: 'FAILED',
+      lastError: ANALYSIS_FAILURE_MESSAGES.serviceUnavailable,
+    });
+  });
+
+  it('stores a generic message for unexpected errors and logs the details instead', async () => {
+    const id = saveFeedback();
+    const logger = { ...silentLogger, error: vi.fn() };
+    const internalError = new Error('connect ECONNREFUSED 10.0.0.5:5432');
+
+    await createAnalysisRunner({
+      database,
+      analyzeFeedback: async () => {
+        throw internalError;
+      },
+      logger,
+    })(id);
+
+    expect(findFeedback(id)?.lastError).toBe(ANALYSIS_FAILURE_MESSAGES.unexpected);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: internalError }),
+      expect.any(String),
+    );
   });
 
   it('marks the feedback FAILED, not stuck in ANALYZING, when saving the result throws', async () => {
@@ -85,7 +110,7 @@ describe('analysis runner', () => {
 
     expect(findFeedback(id)).toMatchObject({
       status: 'FAILED',
-      lastError: 'disk I/O error',
+      lastError: ANALYSIS_FAILURE_MESSAGES.unexpected,
       rawAiResponse: VALID_RESPONSE,
     });
   });
