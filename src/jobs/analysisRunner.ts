@@ -1,10 +1,14 @@
+import { ANALYSIS_FAILURE_MESSAGES } from '../constants/analysisMessages.js';
 import * as feedbackStore from '../db/feedbackStore.js';
+import { AnalysisFailedError } from '../errors/analysisErrors.js';
 import { parseAnalysisResult } from '../schemas/analysisResultSchema.js';
 import type { Feedback } from '../types/feedback.js';
 import type { AnalysisRunnerDependencies, RunAnalysisJob } from '../types/jobs.js';
 
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
+// Only AnalysisFailedError carries a message written for clients. Anything else (a database
+// error, a bug) could reveal internals, so clients get a generic message and the log the detail.
+const clientSafeMessageOf = (error: unknown): string =>
+  error instanceof AnalysisFailedError ? error.message : ANALYSIS_FAILURE_MESSAGES.unexpected;
 
 export const createAnalysisRunner = ({
   database,
@@ -37,7 +41,7 @@ export const createAnalysisRunner = ({
       saveResponse(id, rawResponse);
     } catch (error) {
       // Any failure after the claim must still end in FAILED, or the item would sit in ANALYZING.
-      feedbackStore.failAnalysis(database, { id, error: messageOf(error), rawResponse });
+      feedbackStore.failAnalysis(database, { id, error: clientSafeMessageOf(error), rawResponse });
       logger.error({ err: error, feedbackId: id }, 'Analysis failed');
     }
   };
