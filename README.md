@@ -1,12 +1,21 @@
 # Feedback Insights
 
-A small Node.js service that accepts free-text user feedback, stores it, and analyzes it with an LLM (Claude) asynchronously. It returns strictly validated structured insights: sentiment, feature requests with confidence, and one actionable insight.
+**A mini LLM project: sentiment and feature-request analysis with Claude, built with an AI coding agent.**
+
+Send in free-text user feedback and Claude turns it into structured, validated insights: the sentiment, the feature requests with a confidence score, and one actionable next step. Analysis runs in the background, the model's output is always validated before it's saved, and a restart never loses work.
 
 - **Stack:** Node 22.9+, TypeScript (strict), Fastify 5, SQLite (better-sqlite3), zod, Anthropic SDK (`claude-haiku-5-5`), Vitest.
 - **AI collaboration log:** [AI_COLLABORATION_LOG.md](AI_COLLABORATION_LOG.md)
 - **Implementation plan the AI worked from:** [docs/plans/2026-12-02-feedback-insights.md](docs/plans/2026-12-02-feedback-insights.md)
 
 ![Feedback inbox: share feedback on the left with a sentiment split and top requests; analyzed feedback on the right with feature-request tags and a suggested next step](docs/screenshot.jpg)
+
+## Highlights
+
+- **LLM integration done carefully.** Structured output plus a strict local zod check, because the SDK drops some schema constraints. Prompt caching on the shared system prompt, verified at about 40 uncached input tokens per call. Prompt-injection mitigation, and error messages that never reveal provider details.
+- **A reliable background pipeline.** Submitting returns 202 at once. A queue limits how many analyses run in parallel, every status change is one atomic SQL statement, unfinished work resumes after a crash, and failed items can be retried.
+- **Built with an AI agent, under review.** Claude Code wrote the code from a written plan. I set the standards, reviewed each step, and turned repeated corrections into ESLint rules. The [AI collaboration log](AI_COLLABORATION_LOG.md) shows the prompts, where the AI was wrong and how I caught it.
+- **Measured, not guessed.** Tested at 500k rows, with a query-plan test guarding the indexes. 89 tests in all.
 
 ## Setup
 
@@ -114,7 +123,7 @@ Code is organized by layer:
 
 - Claude is called with structured output, but the result is still validated locally with a strict zod schema. The SDK leaves some constraints out of the schema it sends, such as the 0–1 range on `confidence` and non-blank strings, so local validation is required, not optional.
 - Invalid JSON, extra keys, a wrong enum value or an out-of-range confidence all mark the item `FAILED`, and the raw response is kept for debugging.
-- Markdown-fenced JSON is rejected rather than repaired: the brief asks for strict JSON.
+- Markdown-fenced JSON is rejected rather than repaired: the contract is strict JSON, and repairing output would hide problems with the model.
 
 **Failures and retries.**
 
@@ -130,7 +139,7 @@ Code is organized by layer:
 
 **In-process queue.**
 
-- The brief allows it, and it keeps the system to one process and one file database.
+- It keeps the system to one process and one file database, which is all a single-node service needs.
 - The database, not the queue, is the source of truth, so a restart loses no work.
 - _Trade-off:_ it doesn't scale beyond one process. In production I'd use BullMQ (Redis) or SQS behind the same `enqueue` interface. The claim step already makes repeated deliveries harmless.
 
@@ -149,7 +158,7 @@ Code is organized by layer:
 - The system prompt gives the model a role and context, explains why each rule exists, defines every field (including mixed sentiment, bug reports versus feature requests, and a calibrated confidence scale), and treats the feedback as untrusted data.
 - **Prompt caching** is on. The cache breakpoint sits on the system prompt, the part every request shares, not on the whole request: the feedback differs every time, so a breakpoint there would never be read back. Verified against the API, the first call writes 1,200 tokens (system prompt plus output schema) and every later call within 5 minutes reads them back, leaving about 40 uncached input tokens per request.
 
-**Not covered** (out of scope per the brief): authentication and deployment. UI polish wasn't graded either; the inbox was polished afterwards to make the demo easier to follow.
+**Not covered:** authentication and deployment. This is a single-node project; [Scaling](#scaling-measured-at-500k-items) describes what would change beyond one machine.
 
 ## Scaling: measured at 500k items
 

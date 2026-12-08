@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { z } from 'zod';
 import type { analysisResultSchema } from '../schemas/analysisResultSchema.js';
 
-// The result keeps the spec's snake_case shape end to end: it is a contract shared by the
+// The result keeps the contract's snake_case shape end to end: it is a contract shared by the
 // LLM, the database and the API, so one schema defines it and no layer re-maps it.
 export type AnalysisResult = z.infer<typeof analysisResultSchema>;
 

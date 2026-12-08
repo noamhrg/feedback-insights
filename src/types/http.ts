@@ -4,7 +4,7 @@ import type { FeedbackActionContext } from './actions.js';
 import type { ErrorResponse } from './errors.js';
 import type { FeedbackStatus } from './feedback.js';
 
-// The API speaks snake_case, matching the field names in the spec.
+// The API speaks snake_case, matching the field names of the API contract.
 export type FeedbackSummaryResponse = {
   id: string;
   content: string;
