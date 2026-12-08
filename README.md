@@ -1,4 +1,4 @@
-# Feedback Insights
+# LLM Sentiment Analyzer
 
 **A mini LLM project: sentiment and feature-request analysis with Claude, built with an AI coding agent.**
 

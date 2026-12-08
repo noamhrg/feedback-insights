@@ -1,5 +1,5 @@
 {
-  "name": "feedback-insights",
+  "name": "llm-sentiment-analyzer",
   "version": "1.0.0",
   "description": "Accepts user feedback and extracts structured insights with an LLM, asynchronously.",
   "main": "dist/server.js",
