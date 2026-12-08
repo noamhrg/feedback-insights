@@ -15,7 +15,7 @@ For each item, the analysis runner does the following:
 
 **Tech stack:** Node 24, TypeScript (strict, ESM), Fastify 5, better-sqlite3, zod, @anthropic-ai/sdk (`claude-haiku-5-5`), Vitest, ESLint and Prettier, tsx for development.
 
-**Spec:** `AI-Assisted-Engineering-Challenge.pdf`, in the project root and not committed.
+**Requirements:** summarized under Global Constraints below.
 
 ## Global Constraints
 
@@ -28,7 +28,7 @@ For each item, the analysis runner does the following:
 - Every function is a `const` arrow function (`const loadConfig = (...) => {...}`), never a `function` declaration. ESLint enforces this with `func-style: expression`.
 - **All types live in `src/types/`.** No other file under `src/` declares a type or interface; ESLint enforces this with `no-restricted-syntax`.
 - Modules are plain functions and factory functions (`createX(deps)` returning an object or a function). No classes or DI containers, except error classes.
-- The HTTP wire format is snake_case throughout (`created_at`, `updated_at`, `last_error`, `feature_requests`, and so on), matching the spec.
+- The HTTP wire format is snake_case throughout (`created_at`, `updated_at`, `last_error`, `feature_requests`, and so on), matching the API contract.
 
 ## Review Checkpoints
 
@@ -126,7 +126,7 @@ tests/                         mirrors src/
 
 **Produces:**
 
-- `type AnalysisResult = z.infer<typeof analysisResultSchema>`. It keeps the spec's snake_case shape end to end, so one schema defines the contract for the LLM, the database and the API.
+- `type AnalysisResult = z.infer<typeof analysisResultSchema>`. It keeps the contract's snake_case shape end to end, so one schema defines the contract for the LLM, the database and the API.
 - `parseAnalysisResult(raw: string): ParsedAnalysis`, where `ParsedAnalysis = { ok: true; result: AnalysisResult } | { ok: false; error: string }`.
 
 - [ ] Write the failing tests:
@@ -234,7 +234,7 @@ tests/                         mirrors src/
   - `GET /feedback?status&limit(1–100, default 20)&offset` returns `{ items, limit, offset }`.
   - `GET /feedback/:id` returns 200 or 404.
   - `POST /feedback/:id/retry` returns 202, 404 or 409.
-- Response shape: `{ id, content, status, attempts, last_error, analysis, created_at, updated_at }`, with snake_case analysis keys as in the spec. `raw_ai_response` appears only on `GET /feedback/:id`.
+- Response shape: `{ id, content, status, attempts, last_error, analysis, created_at, updated_at }`, with snake_case analysis keys as in the API contract. `raw_ai_response` appears only on `GET /feedback/:id`.
 - Errors have one shape everywhere: `{ error: { code, message } }`.
 
 - [ ] Write the failing tests, using `server.inject`, a `:memory:` database and a fake analyzer:
@@ -276,14 +276,12 @@ tests/                         mirrors src/
 
 > **⏸ CP5. Stop for user review before pushing.**
 
-### Task 9: Submit
+### Task 9: Publish
 
 - [ ] Create a GitHub repo with `gh repo create`. The user picks public or private and confirms before the push.
 - [ ] Push, then check that no `.env` or `.db` file is tracked.
-- [ ] The user records the screen:
+- [ ] The user records a short demo:
   - submit, then watch the live status reach DONE;
   - submit a duplicate;
   - show a failure and its retry, then `GET /feedback`. To get a failure on demand, start with an invalid key, submit, restart with the real key, then retry;
   - run `npm test`, which shows the invalid-output → FAILED path.
-
-  Attach the recording to the reply email with the repo link.

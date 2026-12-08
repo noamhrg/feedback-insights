@@ -13,11 +13,11 @@
 
 **How I worked with it:**
 
-1. The AI turned the brief into a written plan.
+1. The AI turned my requirements into a written plan.
 2. I agreed on stack choices with it before any code was written.
 3. It built in groups of tasks, test-first, and stopped at a checkpoint after each group. I reviewed every group before committing it.
 4. I turned recurring corrections into **ESLint rules** instead of repeating them, so later AI output that breaks them fails lint.
-5. After the first submission, each change went through its own **feature branch and pull request**: the docs and fixes, the UI redesign, and the analysis prompt. The AI wrote the PR descriptions with a test plan, and I merged them. When two PRs both edited this log, the AI resolved the conflict by keeping both entries and re-ran the tests before merging.
+5. After the first working version, each change went through its own **feature branch and pull request**: the docs and fixes, the UI redesign, and the analysis prompt. The AI wrote the PR descriptions with a test plan, and I merged them. When two PRs both edited this log, the AI resolved the conflict by keeping both entries and re-ran the tests before merging.
 
 ## Example prompts I relied on
 
@@ -52,7 +52,7 @@
 
 **Other corrections during the session:**
 
-- **The plan didn't match the spec.** The AI's first plan returned `createdAt`/`updatedAt` although the brief names `created_at`/`updated_at`, and it left out the submission and recording steps. Both were fixed before any code was written.
+- **The plan didn't match the requirements.** The AI's first plan returned `createdAt`/`updatedAt` although the API contract uses `created_at`/`updated_at`, and it left out the publishing steps. Both were fixed before any code was written.
 - **Over-engineered first drafts.** The AI started with constructor injection, textbook names (`feedbackRepository`, `feedbackService`) and folders named after business areas (`analysis/`, `feedback/`).
   - I replaced constructor injection with plain factory functions and had files renamed after what they do.
   - I had the AI research common Node.js layouts, then reorganized into folders by layer (`db/`, `actions/`, `routes/`, `jobs/`, `schemas/`, …).
